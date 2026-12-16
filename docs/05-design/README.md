@@ -99,19 +99,53 @@ Designarbetet genomfördes med stöd av Claude
 - Administratören ser bara användare och butiker,
   aldrig plagg eller statistik.
 
+
 ## 6. Wireframes
 
-<img width="1311" height="924" alt="image" src="https://github.com/user-attachments/assets/4bc48c53-e982-4fc4-832c-17bfd6733fbf" />
+Wireframes för systemets tio planerade vyer.
+Samtliga vyer bygger på kundkraven, use cases
+och user stories.
 
-<img width="1176" height="1029" alt="image" src="https://github.com/user-attachments/assets/f1af3f8b-a9a1-4d83-9bfe-63db007fd886" />
+### V01 – Inloggning
 
-<img width="1261" height="952" alt="image" src="https://github.com/user-attachments/assets/dc845a27-f56c-424e-8432-336e34886a4a" />
+<img width="1311" height="924" alt="V01 – Inloggning" src="https://github.com/user-attachments/assets/4bc48c53-e982-4fc4-832c-17bfd6733fbf" />
 
-<img width="1202" height="1008" alt="image" src="https://github.com/user-attachments/assets/fc8a5a5a-a35b-400c-9833-80dd11f9388b" />
+### V02 – Registrera plagg
 
-<img width="1164" height="1036" alt="image" src="https://github.com/user-attachments/assets/679d4bbf-8d96-438e-81dc-4ed808639d0f" />
+<img width="1176" height="1029" alt="V02 – Registrera plagg" src="https://github.com/user-attachments/assets/f1af3f8b-a9a1-4d83-9bfe-63db007fd886" />
 
-<img width="1148" height="1050" alt="image" src="https://github.com/user-attachments/assets/64a464ec-3744-46fa-b49e-eca1ae071397" />
+### V03 – Butikens plagg
+
+<img width="1261" height="952" alt="V03 – Butikens plagg" src="https://github.com/user-attachments/assets/dc845a27-f56c-424e-8432-336e34886a4a" />
+
+### V04 – Plaggdetaljer
+
+![V04 – Plaggdetaljer](wireframes/V04-plaggdetaljer.png)
+
+### V05 – Återvinning
+
+![V05 – Återvinning](wireframes/V05-atervinning.png)
+
+### V06 – Statistik
+
+<img width="1202" height="1008" alt="V06 – Statistik" src="https://github.com/user-attachments/assets/fc8a5a5a-a35b-400c-9833-80dd11f9388b" />
+
+### V07 – Plaggöversikt
+
+![V07 – Plaggöversikt](wireframes/V07-plaggoversikt.png)
+
+### V08 – Kategorier och prisregler
+
+<img width="1164" height="1036" alt="V08 – Kategorier och prisregler" src="https://github.com/user-attachments/assets/679d4bbf-8d96-438e-81dc-4ed808639d0f" />
+
+### V09 – Användarhantering
+
+<img width="1148" height="1050" alt="V09 – Användarhantering" src="https://github.com/user-attachments/assets/64a464ec-3744-46fa-b49e-eca1ae071397" />
+
+### V10 – Butikshantering
+
+![V10 – Butikshantering](wireframes/V10-butikshantering.png)
+
 
 ## 7. Klickbar prototyp
 
