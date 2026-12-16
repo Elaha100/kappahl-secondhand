@@ -1,4 +1,3 @@
-
 # 03 – Use cases
 
 ## Inledning
@@ -63,8 +62,9 @@ flowchart LR
 **Felflöden:**
 - Felaktiga inloggningsuppgifter nekas.
 - Inaktiverade konton får inte logga in.
-- Efter för många misslyckade försök spärras
-  inloggningen tillfälligt.
+- Efter fem misslyckade inloggningsförsök spärras
+  ytterligare försök tillfälligt i 15 minuter
+  (MB-5, Should, planerat VG-tillägg).
 
 **Resultat:** Användaren får endast tillgång till funktioner
 och information som tillhör den egna behörigheten.
@@ -85,7 +85,9 @@ och information som tillhör den egna behörigheten.
 
 1. Personalen skapar en ny inlämning.
 2. Personalen väljer varumärke: Kappahl eller Newbie.
-3. Personalen väljer kategori och storlek.
+3. Personalen väljer kategori och storlek från en
+   fördefinierad lista: Kappahl XS–XXL eller Newbie
+   i centimeter. Fri text används inte.
 4. Personalen bedömer plaggets skick som A, B eller C.
 5. Systemet hämtar kategorins grundpris.
 6. Systemet multiplicerar grundpriset med skickfaktorn.
@@ -98,8 +100,8 @@ och information som tillhör den egna behörigheten.
 **Alternativa flöden:**
 - Personalen registrerar flera plagg inom samma inlämning.
 - Personalen återupptar en tidigare inlämning samma dag.
-- Personalen justerar priset inom ±20 % och anger en
-  motivering.
+- Personalen justerar priset inom ±20 % av det
+  ursprungliga prisförslaget och anger en motivering.
 - Plagg i sämre skick än C tas inte emot.
 
 **Felflöden:**
@@ -184,15 +186,19 @@ utan att förlora historik.
   återvinning.
 - En dubbelregistrering markeras som Felregistrerad
   med en motivering.
-- En felaktig försäljnings- eller återvinningsmarkering
-  kan ångras samma dag.
+- En felaktig försäljningsmarkering kan ångras samma dag
+  (US-1.6, Must).
+- En felaktig återvinningsmarkering kan ångras samma dag
+  (US-1.9, Should).
 - Felregistrerade plagg bevaras men räknas inte
   med i statistiken.
 
 **Felflöden:**
 - Personalen försöker ändra status på en annan
   butiks plagg.
-- Personalen försöker ångra en försäljning eller
+- Personalen försöker ångra en försäljning efter
+  tillåten tidsgräns.
+- Om US-1.9 implementeras nekas även försök att ångra
   återvinning efter tillåten tidsgräns.
 - Motivering saknas vid felregistrering.
 - Personalen försöker registrera en otillåten
@@ -224,8 +230,8 @@ och statistiken bygger på giltiga registreringar.
 8. Ändringen dokumenteras i historiken.
 
 **Alternativa flöden:**
-- Samordnaren skapar en ny kategori.
-- Samordnaren inaktiverar en kategori.
+- Samordnaren skapar en ny kategori (US-2.1, Should).
+- Samordnaren inaktiverar en kategori (US-2.1, Should).
 - Tidigare registrerade plagg behåller sin kategori
   och finns kvar i statistiken.
 
@@ -267,8 +273,12 @@ second hand-verksamheten.
 - Samordnaren granskar historik från inaktiverade butiker.
 
 **Regler för statistik:**
-- Tid på hängaren räknas från registreringsdatum.
-- Återvunna plagg räknas som osålda.
+- Tid på hängaren räknas från registreringsdatum till
+  försäljningsdatum för sålda plagg, återvinningsdatum
+  för återvunna plagg och dagens datum för tillgängliga plagg.
+- Genomsnittet per butik är summan av antalet dagar för
+  giltiga plagg dividerad med antalet giltiga plagg.
+- Återvunna plagg räknas som osålda i försäljningsstatistiken.
 - Felregistrerade plagg räknas inte med.
 - Endast giltiga plagg som registrerades för minst
   30 dagar sedan ingår i uppföljningen av 30-dagarsmålet.
@@ -324,6 +334,10 @@ utan att historisk information försvinner.
 
 ## UC-08 – Hantera butiker
 
+**Prioritering:** Should (US-3.3). Befintliga butiker finns
+i testdata så att huvudflödet och användarhanteringen
+fungerar även om butikshanteringen skjuts upp.
+
 **Aktör:** Administratör.
 
 **Syfte:** Hantera vilka butiker som använder systemet.
@@ -375,16 +389,25 @@ i användargränssnittet.
 - Otillåtna handlingar ska nekas.
 - Viktiga ändringar ska dokumenteras med vem, vad och när.
 
-## Preliminära designbeslut och öppna detaljer
+## Designbeslut
 
-- Ett tak för inloggningsförsök införs som extra säkerhet.
+- Tak på fem misslyckade inloggningsförsök med en planerad
+  spärrtid på 15 minuter är ett extra säkerhetstillägg
+  (MB-5, Should, planerat VG-tillägg).
 - Inga plagg ska raderas permanent.
 - Samma dag tolkas som samma kalenderdag enligt svensk tid.
-- Exakta barnstorlekar för Newbie behöver fastställas.
+- Kappahl använder fördefinierade storlekar XS–XXL och
+  Newbie fördefinierade barnstorlekar i centimeter.
+  Storlek anges inte som fri text.
+- Genomsnittlig tid på hängaren beräknas enligt UC-06,
+  US-2.3 och punkt 12 i den tekniska planen.
+- Must-funktioner byggs först. Should-funktioner följer
+  prioriteringen i [04-user-stories.md](04-user-stories.md).
+
+## Kvarstående öppna detaljer
+
 - Det behöver förtydligas vem som bekräftar återvinning
   när en butik inaktiveras.
-- Beräkningen av genomsnittlig tid på hängaren behöver
-  definieras innan statistiken implementeras.
 - Hantering av tidigare prisjusteringar vid en rättelse
   av skick eller kategori behöver förtydligas.
 
