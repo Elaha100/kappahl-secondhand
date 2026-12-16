@@ -1,4 +1,3 @@
-
 # 04 – User stories och missbruksberättelser
 
 ## Inledning
@@ -29,7 +28,7 @@ att förenkla arbetet när en kund lämnar in kläder.
 
 **Use case:** UC-02
 
-**Prototypvy:** Registrera plagg
+**Prototypvy:** V02 – Registrera plagg
 
 **Acceptanskriterier:**
 
@@ -54,7 +53,7 @@ prisförslag för att arbeta snabbt och enhetligt.
 
 **Use case:** UC-02
 
-**Prototypvy:** Registrera plagg
+**Prototypvy:** V02 – Registrera plagg
 
 **Acceptanskriterier:**
 
@@ -64,7 +63,7 @@ prisförslag för att arbeta snabbt och enhetligt.
 - [ ] Givet ett grundpris på 80 kr och skick B,
   när priset beräknas, så visas 56 kr.
 - [ ] Givet valt varumärke, när storlek ska anges,
-  så visas endast giltiga storlekar för varumärket.
+  så visas endast fördefinierade, giltiga storlekar för varumärket. Barnstorlekar för Newbie anges i centimeter, inte som fri text.
 - [ ] Givet att alla uppgifter är giltiga,
   när plagget sparas, så skapas ett plaggnummer
   och prisförslaget sparas.
@@ -85,7 +84,7 @@ rätt registrering.
 
 **Use case:** UC-03
 
-**Prototypvy:** Butikens plagg
+**Prototypvy:** V03 – Butikens plagg
 
 **Acceptanskriterier:**
 
@@ -108,7 +107,7 @@ om plaggen ska vara korrekt.
 
 **Use case:** UC-03
 
-**Prototypvy:** Plaggdetaljer
+**Prototypvy:** V04 – Plaggdetaljer
 
 **Acceptanskriterier:**
 
@@ -135,7 +134,7 @@ anpassa priset efter plaggets individuella skick.
 
 **Use case:** UC-03
 
-**Prototypvy:** Plaggdetaljer och Registrera plagg
+**Prototypvy:** V04 – Plaggdetaljer och V02 – Registrera plagg
 
 **Acceptanskriterier:**
 
@@ -165,7 +164,7 @@ ska kunna följas upp.
 
 **Use case:** UC-04
 
-**Prototypvy:** Plaggdetaljer
+**Prototypvy:** V04 – Plaggdetaljer
 
 **Acceptanskriterier:**
 
@@ -192,7 +191,7 @@ att hantera återvinningen i rätt tid.
 
 **Use case:** UC-04
 
-**Prototypvy:** Återvinning
+**Prototypvy:** V05 – Återvinning
 
 **Acceptanskriterier:**
 
@@ -205,12 +204,7 @@ att hantera återvinningen i rätt tid.
 - [ ] Givet att 60 dagar har passerat,
   när ingen bekräftelse har gjorts,
   så ändras inte plaggets status automatiskt.
-- [ ] Givet en felaktig återvinningsmarkering,
-  när personalen ångrar den samma dag,
-  så återställs tidigare status och ändringen loggas.
-- [ ] Givet en återvinning från en tidigare dag,
-  när personalen försöker ångra den,
-  så nekas handlingen.
+Möjligheten att ångra återvinning hanteras separat i US-1.9 (Should).
 
 ### US-1.8 – Hantera felregistreringar
 
@@ -222,7 +216,7 @@ dubbelregistrering och felaktig statistik.
 
 **Use case:** UC-04
 
-**Prototypvy:** Plaggdetaljer
+**Prototypvy:** V04 – Plaggdetaljer
 
 **Acceptanskriterier:**
 
@@ -239,6 +233,25 @@ dubbelregistrering och felaktig statistik.
   när historiken granskas, så finns
   registreringen och motiveringen kvar.
 
+### US-1.9 – Ångra återvinning
+
+**User story:** Som butikspersonal vill jag kunna ångra en felaktig återvinningsmarkering samma dag för att återställa rätt plaggstatus.
+
+**Prioritet:** Should
+
+**Use case:** UC-04
+
+**Prototypvy:** V05 – Återvinning
+
+**Acceptanskriterier:**
+
+- [ ] Givet en felaktig återvinningsmarkering,
+  när personalen ångrar den samma dag,
+  så återställs tidigare status och ändringen loggas.
+- [ ] Givet en återvinning från en tidigare dag,
+  när personalen försöker ångra den,
+  så nekas handlingen.
+
 ---
 
 ## Epic 2 – Prisregler och uppföljning
@@ -249,11 +262,11 @@ dubbelregistrering och felaktig statistik.
 skapa och inaktivera kategorier för att hålla
 sortimentet aktuellt utan att förlora historik.
 
-**Prioritet:** Must
+**Prioritet:** Should
 
 **Use case:** UC-05
 
-**Prototypvy:** Kategorier och prisregler
+**Prototypvy:** V08 – Kategorier och prisregler
 
 **Acceptanskriterier:**
 
@@ -278,7 +291,7 @@ säkerställa enhetlig prissättning i alla butiker.
 
 **Use case:** UC-05
 
-**Prototypvy:** Kategorier och prisregler
+**Prototypvy:** V08 – Kategorier och prisregler
 
 **Acceptanskriterier:**
 
@@ -308,7 +321,7 @@ second hand-verksamhetens resultat.
 
 **Use case:** UC-06
 
-**Prototypvy:** Statistik
+**Prototypvy:** V06 – Statistik
 
 **Acceptanskriterier:**
 
@@ -316,6 +329,9 @@ second hand-verksamhetens resultat.
   när statistikvyn öppnas, så visas antal
   inlämnade plagg, andel sålda och genomsnittlig
   tid på hängaren per butik.
+- [ ] Givet giltiga plagg som är sålda, återvunna eller fortfarande tillgängliga,
+  när genomsnittlig tid på hängaren beräknas,
+  så räknas tiden från registrering till försäljning, återvinning respektive dagens datum. Felregistrerade plagg utesluts.
 - [ ] Givet återvunna plagg,
   när andelen sålda beräknas,
   så räknas återvunna plagg som osålda.
@@ -344,7 +360,7 @@ verksamheten följer de gemensamma reglerna.
 
 **Use case:** UC-06
 
-**Prototypvy:** Samordnarens plaggöversikt
+**Prototypvy:** V07 – Samordnarens plaggöversikt
 
 **Acceptanskriterier:**
 
@@ -357,8 +373,9 @@ verksamheten följer de gemensamma reglerna.
 - [ ] Givet en inaktiverad butik,
   när samordnaren granskar historiken,
   så finns tidigare registrerade plagg kvar.
-- [ ] Givet att samordnaren försöker ändra
-  ett enskilt plagg, så nekas handlingen.
+- [ ] Givet en inloggad samordnare,
+  när samordnaren försöker ändra ett enskilt plagg,
+  så nekas handlingen.
 
 ---
 
@@ -374,7 +391,7 @@ de funktioner som tillhör min roll.
 
 **Use case:** UC-01
 
-**Prototypvy:** Inloggning
+**Prototypvy:** V01 – Inloggning
 
 **Acceptanskriterier:**
 
@@ -387,12 +404,11 @@ de funktioner som tillhör min roll.
 - [ ] Givet ett inaktiverat konto,
   när användaren försöker logga in,
   så nekas inloggningen.
-- [ ] Givet fem misslyckade inloggningsförsök
-  i följd, när användaren försöker logga in igen,
-  så är inloggningen tillfälligt spärrad.
 - [ ] Givet en inloggad användare,
   när användaren loggar ut,
   så avslutas den aktuella sessionen i appen.
+
+Tak för upprepade inloggningsförsök hanteras separat i MB-5 (Should, planerat VG-tillägg).
 
 ### US-3.2 – Hantera användarkonton
 
@@ -404,7 +420,7 @@ för att säkerställa korrekta behörigheter.
 
 **Use case:** UC-07
 
-**Prototypvy:** Användarhantering
+**Prototypvy:** V09 – Användarhantering
 
 **Acceptanskriterier:**
 
@@ -430,11 +446,11 @@ för att säkerställa korrekta behörigheter.
 skapa, uppdatera och inaktivera butiker för att
 hålla organisationens uppgifter aktuella.
 
-**Prioritet:** Must
+**Prioritet:** Should
 
 **Use case:** UC-08
 
-**Prototypvy:** Butikshantering
+**Prototypvy:** V10 – Butikshantering
 
 **Acceptanskriterier:**
 
@@ -548,7 +564,7 @@ jag använda funktioner utanför min behörighet.
 försöker jag gissa ett kontos lösenord genom
 upprepade inloggningsförsök.
 
-**Prioritet:** Must
+**Prioritet:** Should
 
 **Use case:** UC-01
 
@@ -567,50 +583,62 @@ upprepade inloggningsförsök.
 
 | Prioritet | Funktioner |
 |---|---|
-| Must | Samtliga 15 user stories och 5 missbruksberättelser |
-| Should | Inga ytterligare funktioner planerade |
+| Must | US-1.1–US-1.8 (butikens huvudflöde), US-2.2–US-2.4 (prisregler, statistik och granskning), US-3.1–US-3.2 (inloggning och användarkonton) samt MB-1–MB-4 |
+| Should | US-1.9 (ångra återvinning), US-2.1 (hantera kategorier), US-3.3 (hantera butiker) och MB-5 (tak för inloggningsförsök, planerat VG-tillägg) |
 | Could | Streckkoder, plaggbilder och rabattkoder |
 | Won't | Webbshop, betalningar, kassaintegration, kunduppgifter och statistik över nekade plagg |
 
-De valfria funktionerna under Could ingår inte
-i den planerade första versionen.
+Must omfattar 13 user stories och fyra missbruksberättelser. Should omfattar tre user stories och en missbruksberättelse. Must byggs först. Befintliga kategorier och butiker finns i testdata så att huvudflödet och prisreglerna fungerar även om administrationsfunktionerna för kategorier och butiker skjuts upp. Should byggs när de obligatoriska funktionerna fungerar. MB-5 är det planerade tillägget för VG och behöver genomföras om detta VG-krav ska uppfyllas genom begränsning av inloggningsförsök. Grundläggande autentisering, behörighetskontroller och validering är fortfarande Must.
+
+Could ingår inte i den planerade första versionen, om det inte finns tid efter Must och Should. Won't ingår inte i första versionen.
 
 ## Spårbarhet
 
-| User story | Use case | GitHub-issue |
-|---|---|---|
-| US-1.1 | UC-02 | Tillkommer |
-| US-1.2 | UC-02 | Tillkommer |
-| US-1.3 | UC-03 | Tillkommer |
-| US-1.4 | UC-03 | Tillkommer |
-| US-1.5 | UC-03 | Tillkommer |
-| US-1.6 | UC-04 | Tillkommer |
-| US-1.7 | UC-04 | Tillkommer |
-| US-1.8 | UC-04 | Tillkommer |
-| US-2.1 | UC-05 | Tillkommer |
-| US-2.2 | UC-05 | Tillkommer |
-| US-2.3 | UC-06 | Tillkommer |
-| US-2.4 | UC-06 | Tillkommer |
-| US-3.1 | UC-01 | Tillkommer |
-| US-3.2 | UC-07 | Tillkommer |
-| US-3.3 | UC-08 | Tillkommer |
+Vyerna hänvisar till [designdokumentet och prototypen](05-design/README.md).
 
-GitHub-issues och länkar till prototypens vyer
-läggs till när dessa har skapats.
+| User story | Use case | Vy-ID | GitHub-issue | Prioritet |
+|---|---|---|---|---|
+| US-1.1 | UC-02 | V02 | [#4](https://github.com/Elaha100/kappahl-secondhand/issues/4) | Must |
+| US-1.2 | UC-02 | V02 | [#5](https://github.com/Elaha100/kappahl-secondhand/issues/5) | Must |
+| US-1.3 | UC-03 | V03 | [#6](https://github.com/Elaha100/kappahl-secondhand/issues/6) | Must |
+| US-1.4 | UC-03 | V04 | [#7](https://github.com/Elaha100/kappahl-secondhand/issues/7) | Must |
+| US-1.5 | UC-03 | V04, V02 | [#8](https://github.com/Elaha100/kappahl-secondhand/issues/8) | Must |
+| US-1.6 | UC-04 | V04 | [#9](https://github.com/Elaha100/kappahl-secondhand/issues/9) | Must |
+| US-1.7 | UC-04 | V05 | [#10](https://github.com/Elaha100/kappahl-secondhand/issues/10) | Must |
+| US-1.8 | UC-04 | V04 | [#11](https://github.com/Elaha100/kappahl-secondhand/issues/11) | Must |
+| US-1.9 | UC-04 | V05 | [#24](https://github.com/Elaha100/kappahl-secondhand/issues/24) | Should |
+| US-2.1 | UC-05 | V08 | [#12](https://github.com/Elaha100/kappahl-secondhand/issues/12) | Should |
+| US-2.2 | UC-05 | V08 | [#13](https://github.com/Elaha100/kappahl-secondhand/issues/13) | Must |
+| US-2.3 | UC-06 | V06 | [#14](https://github.com/Elaha100/kappahl-secondhand/issues/14) | Must |
+| US-2.4 | UC-06 | V07 | [#15](https://github.com/Elaha100/kappahl-secondhand/issues/15) | Must |
+| US-3.1 | UC-01 | V01 | [#16](https://github.com/Elaha100/kappahl-secondhand/issues/16) | Must |
+| US-3.2 | UC-07 | V09 | [#17](https://github.com/Elaha100/kappahl-secondhand/issues/17) | Must |
+| US-3.3 | UC-08 | V10 | [#18](https://github.com/Elaha100/kappahl-secondhand/issues/18) | Should |
 
-## Designbeslut och öppna detaljer
+### Spårbarhet för missbruksberättelser
+
+| ID | Use case | GitHub-issue | Prioritet |
+|---|---|---|---|
+| MB-1 | UC-03, UC-04 | [#19](https://github.com/Elaha100/kappahl-secondhand/issues/19) | Must |
+| MB-2 | UC-04 | [#20](https://github.com/Elaha100/kappahl-secondhand/issues/20) | Must |
+| MB-3 | UC-03 | [#21](https://github.com/Elaha100/kappahl-secondhand/issues/21) | Must |
+| MB-4 | UC-05, UC-06, UC-07, UC-08 | [#22](https://github.com/Elaha100/kappahl-secondhand/issues/22) | Must |
+| MB-5 | UC-01 | [#23](https://github.com/Elaha100/kappahl-secondhand/issues/23) | Should |
+
+## Designbeslut
 
 - Fem misslyckade inloggningsförsök är ett eget
   säkerhetsbeslut för att uppfylla VG-kravet.
-  Spärrtiden fastställs i den tekniska planen.
+  Spärrtiden är planerad till 15 minuter enligt den tekniska planen. Funktionen är Should och ett planerat VG-tillägg.
 - Samma dag avser samma kalenderdag enligt svensk tid.
-- Exakta barnstorlekar fastställs i den tekniska planen.
-- Hantering av prisjusteringar efter rättelser
-  behöver förtydligas.
-- Vem som bekräftar återvinning vid butiksstängning
-  behöver fastställas.
-- Definitionen av genomsnittlig tid på hängaren
-  fastställs innan statistiken implementeras.
+- Newbie har fördefinierade barnstorlekar i centimeter. Storlekar anges inte som fri text.
+- Vid rättning används prisreglerna från registreringstillfället.
+- Genomsnittlig tid på hängaren räknas från registrering till försäljning, återvinning eller dagens datum beroende på plaggets status, enligt definitionen i V06. Felregistrerade plagg utesluts. Återvunna plagg räknas som osålda i försäljningsstatistiken.
+
+## Kvarstående öppna detaljer
+
+- Hur en tidigare manuell prisjustering hanteras efter en rättelse behöver förtydligas.
+- Vem som bekräftar återvinning vid butiksstängning behöver fastställas.
 
 ## Sammanfattning
 
