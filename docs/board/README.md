@@ -1,28 +1,28 @@
 
 # GitHub Project – Del A
 
-Skärmbilder av projektets fyra vyer inför inlämningen av Del A.
+Skärmbilder av projektets fyra vyer, uppdaterade enligt lärarfeedback den 16 december 2026.
 
 ## 1. Board
 
 Projektets uppgifter grupperade efter status.
 
-![Board](01-board.png)
+![Board](board/01-board.png)
 
 ## 2. Table
 
-Uppgifter grupperade efter epic med Priority, Size, Role och Iteration.
+Uppgifter grupperade efter Epic med Priority, Size, Work Type, Role och Iteration.
 
-![Table](02-table.png)
+![Table](board/02-table.jpg)
 
 ## 3. Roadmap
 
 Projektets tidsplan baserad på iterationer.
 
-![Roadmap](03-roadmap.png)
+![Roadmap](board/03-roadmap.jpg)
 
 ## 4. Must
 
-Obligatoriska user stories grupperade efter epic.
+Obligatoriska user stories grupperade efter Epic.
 
-![Must](04-must.png)
+![Must](board/04-must.png)
