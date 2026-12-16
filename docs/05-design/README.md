@@ -55,25 +55,49 @@ dator och mindre skärmar.
 | V09 | Användarhantering | Administratör |
 | V10 | Butikshantering | Administratör |
 
+
 ## 5. Skisser
 
-Preliminära digitala skisser i svartvitt. De visar var menyer, knappar, formulär och information placeras. Skisserna togs fram med AI-stöd och granskades av mig (se `docs/ai-logg.md`). Alla namn och siffror är påhittade.
+Sex handritade skisser fördelade på tre bilder.
+Skisserna visar hur menyer, knappar, formulär
+och information placeras i systemet.
 
-| # | Vy | Roll | Skiss |
-|---|---|---|---|
-| 1 | Inloggning | Alla | ![Skiss 1 – Inloggning](skisser/01-inloggning.png) |
-| 2 | Registrera plagg | Butikspersonal | ![Skiss 2 – Registrera plagg](skisser/02-registrera-plagg.png) |
-| 3 | Butikens plagg | Butikspersonal | ![Skiss 3 – Butikens plagg](skisser/03-butikens-plagg.png) |
-| 4 | Statistik | Samordnare | ![Skiss 4 – Statistik](skisser/04-samordnarens-statistik.png) |
-| 5 | Kategorier och prisregler | Samordnare | ![Skiss 5 – Kategorier och prisregler](skisser/05-kategorier-och-prisregler.png) |
-| 6 | Användarhantering | Administratör | ![Skiss 6 – Användarhantering](skisser/06-admin-anvandare.png) |
+Designarbetet genomfördes med stöd av Claude
+(se `docs/ai-logg.md`). Alla namn och siffror
+är påhittade.
+
+### Skiss 1 och 2 – Inloggning och registrering
+
+- V01 – Inloggning (Alla)
+- V02 – Registrera plagg (Butikspersonal)
+
+![Inloggning och registrering](skisser/01-inloggning-registrering.webp)
+
+### Skiss 3 och 4 – Butikens plagg och statistik
+
+- V03 – Butikens plagg (Butikspersonal)
+- V06 – Statistik (Samordnare)
+
+![Butikens plagg och statistik](skisser/02-butikens-plagg-statistik.webp)
+
+### Skiss 5 och 6 – Prisregler och användarhantering
+
+- V08 – Kategorier och prisregler (Samordnare)
+- V09 – Användarhantering (Administratör)
+
+![Prisregler och användarhantering](skisser/03-prisregler-anvandarhantering.webp)
 
 ### Viktiga designbeslut i skisserna
-- Registreringen är byggd för snabbhet: stora knappar för storlek och skick, och prisförslaget räknas ut direkt.
-- Varumärket styr storlekslistan: Kappahl XS–XXL, Newbie i cm.
+
+- Registreringen är byggd för snabbhet med tydliga
+  val för storlek och skick samt automatiskt prisförslag.
+- Varumärket styr storlekslistan: Kappahl XS–XXL,
+  Newbie i centimeter.
 - Butikspersonal ser bara sin egen butiks plagg.
-- Samordnaren har läsläge för plagg och sätter grundpriser. Nya priser gäller bara nya plagg.
-- Administratören ser bara användare och butiker, aldrig plagg eller statistik.
+- Samordnaren har läsläge för plagg och sätter
+  grundpriser. Nya prisregler gäller nya plagg.
+- Administratören ser bara användare och butiker,
+  aldrig plagg eller statistik.
 
 ## 6. Wireframes
 
