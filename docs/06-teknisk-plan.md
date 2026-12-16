@@ -578,11 +578,25 @@ Automatisk driftsättning genom GitHub Actions planeras som en del av VG-kraven.
 
 Applikationen ska publiceras på en publik adress med påhittad testdata.
 
+
 ## 12. Avgränsningar och tekniska antaganden
 
 Version 1 fokuserar på kundens viktigaste funktioner.
+Prioriteringen följer MoSCoW enligt docs/04-user-stories.md.
 
-Följande funktioner ingår inte i den obligatoriska versionen:
+### Funktioner med prioritet Should
+
+- Ångra återvinning (US-1.9).
+- Skapa och inaktivera kategorier (US-2.1).
+- Hantera butiker (US-3.3).
+- Begränsning av inloggningsförsök (MB-5),
+  planerat säkerhetstillägg för VG.
+
+Must-funktionerna implementeras först.
+Befintliga kategorier och butiker finns i testdata
+så att huvudflödet fungerar utan Should-funktionerna.
+
+### Funktioner utanför den obligatoriska versionen
 
 - Webbshop.
 - Kassaintegration.
@@ -592,16 +606,51 @@ Följande funktioner ingår inte i den obligatoriska versionen:
 - Streckkodsskanning.
 - Lagring av kunduppgifter.
 
-Följande är tekniska antaganden som behöver dokumenteras och bekräftas vid behov:
+### Genomsnittlig tid på hängaren
+
+Tid på hängaren beräknas från plaggets
+registreringsdatum enligt följande:
+
+- Sålda plagg: från registrering till försäljning.
+- Återvunna plagg: från registrering till återvinning.
+- Tillgängliga plagg: från registrering till dagens datum.
+- Felregistrerade plagg: utesluts från beräkningen.
+
+Genomsnittlig tid på hängaren beräknas genom
+att summera antalet dagar för samtliga giltiga
+plagg och dividera med antalet giltiga plagg.
+
+Om underlag saknas visas ett tydligt meddelande.
+
+Återvunna plagg räknas som osålda i
+försäljningsstatistiken.
+
+Definitionen överensstämmer med statistikvyn V06
+och US-2.3 i docs/04-user-stories.md.
+
+### Tekniska beslut
 
 - Samma dag beräknas enligt svensk tidszon.
 - Tidsstämplar lagras i UTC.
-- Inloggningsspärren varar i 15 minuter.
-- Barnstorlekar definieras i en fast storlekslista.
-- Vid korrigering av kategori används prisregeln som gällde för den korrigerade kategorin vid plaggets registrering.
-- Om en korrigering gör en tidigare prisjustering ogiltig måste prisjusteringen omprövas och loggas.
-- Genomsnittlig tid på hängaren beräknas för sålda plagg från registrering till försäljning.
-- Kvarvarande osålda plagg i en inaktiverad butik visas för återvinningshantering utan att status automatiskt ändras. Behörigheten för att slutföra detta behöver förtydligas.
+- Inloggningsspärren planeras till 15 minuter
+  och ingår i MB-5 (Should).
+- Kappahl använder fördefinierade storlekar XS–XXL.
+- Newbie använder fördefinierade barnstorlekar
+  i centimeter. Fri text används inte.
+- Vid korrigering används prisreglerna som gällde
+  vid plaggets registrering.
+
+### Kvarstående tekniska antaganden
+
+- Vid korrigering av kategori används prisregeln
+  som gällde för den korrigerade kategorin vid
+  plaggets registrering.
+- Om en korrigering gör en tidigare prisjustering
+  ogiltig måste prisjusteringen omprövas och loggas.
+- Kvarvarande osålda plagg i en inaktiverad butik
+  visas för återvinningshantering utan att status
+  automatiskt ändras. Behörigheten för att slutföra
+  detta behöver förtydligas.
 
 ## 13. Koppling till tidigare dokumentation
 
