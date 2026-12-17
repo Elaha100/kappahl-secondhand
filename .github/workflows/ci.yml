@@ -29,7 +29,25 @@ jobs:
       - name: Build
         run: dotnet build Kappahl.sln --no-restore --configuration Release
 
+      - name: Start PostgreSQL test database
+        run: |
+          docker run --rm -d --name kappahl-ci-db \
+            -e POSTGRES_USER=kappahl \
+            -e POSTGRES_PASSWORD=ci-only-password \
+            -e POSTGRES_DB=kappahl \
+            -p 127.0.0.1:5433:5432 postgres:16
+
+          for i in {1..30}; do
+            if docker exec kappahl-ci-db pg_isready -h 127.0.0.1 -U kappahl -d kappahl; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+
       - name: Test
+        env:
+          KAPPAHL_TEST_CONNECTION: "Host=127.0.0.1;Port=5433;Database=kappahl;Username=kappahl;Password=ci-only-password"
         run: dotnet test Kappahl.sln --no-build --configuration Release
 
   frontend:
@@ -56,3 +74,4 @@ jobs:
 
       - name: Build
         run: npm run build
+

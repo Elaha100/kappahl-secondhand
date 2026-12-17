@@ -77,3 +77,12 @@ AI har varit ett stöd under planeringen och dokumentationen, men jag ansvarar f
 Jag behöver kunna förklara lösningens funktioner, designval, tekniska struktur, behörigheter och prioriteringar muntligt.
 
 Jag kommer att fortsätta dokumentera användningen av AI under Del B, inklusive kodgenerering, felsökning, testning och eventuella ändringar av lösningen.
+
+## Del B - Inloggning och säkerhet
+
+ChatGPT gav kodutkast till Program.cs, AuthController.cs,
+DemoUserSeeder.cs, AuthTests.cs och CI-konfigurationen.
+Jag lade in koden via terminalen och genomförde manuella
+inloggningstester för samtliga roller samt kontrollerade
+MB-4 och MB-5. Jag körde även de automatiserade testerna,
+som lokalt gav 8 godkända och 0 misslyckade tester.
