@@ -1,0 +1,6 @@
+@Kappahl.Api_HostAddress = http://localhost:5013
+
+GET {{Kappahl.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
