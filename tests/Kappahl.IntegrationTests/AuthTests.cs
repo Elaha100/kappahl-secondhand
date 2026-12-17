@@ -1,0 +1,135 @@
+﻿using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Security.Cryptography;
+using System.Text.Json;
+using Kappahl.Infrastructure.Data;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Npgsql;
+using Xunit;
+
+namespace Kappahl.IntegrationTests;
+
+public sealed class AuthFixture : IDisposable
+{
+    private readonly DbContextOptions<AppDbContext> options;
+
+    public WebApplicationFactory<Program> Factory { get; }
+
+    public AuthFixture()
+    {
+        var connection = new NpgsqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable("KAPPAHL_TEST_CONNECTION")
+            ?? throw new InvalidOperationException("Test connection is missing."));
+
+        connection.Database = "kappahl_test_" + Guid.NewGuid().ToString("N");
+
+        options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseNpgsql(connection.ConnectionString)
+            .Options;
+
+        using var db = new AppDbContext(options);
+        db.Database.Migrate();
+
+        Environment.SetEnvironmentVariable(
+            "ConnectionStrings__DefaultConnection", connection.ConnectionString);
+
+        Environment.SetEnvironmentVariable(
+            "Jwt__Key", Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)));
+
+        Environment.SetEnvironmentVariable("Demo__SeedUsers", "true");
+        Environment.SetEnvironmentVariable("Demo__Password", "SecondHandDemo!2026");
+
+        Factory = new WebApplicationFactory<Program>();
+    }
+
+    public HttpClient CreateClient() => Factory.CreateClient(
+        new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+    public void Dispose()
+    {
+        Factory.Dispose();
+
+        using var db = new AppDbContext(options);
+        db.Database.EnsureDeleted();
+    }
+}
+
+public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
+{
+    [Theory]
+    [InlineData("staff.nord@kappahl.example", "StoreStaff")]
+    [InlineData("staff.syd@kappahl.example", "StoreStaff")]
+    [InlineData("coordinator@kappahl.example", "Coordinator")]
+    [InlineData("admin@kappahl.example", "Admin")]
+    public async Task ValidLoginReturnsCorrectRole(string email, string role)
+    {
+        using var client = fixture.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email,
+            password = "SecondHandDemo!2026"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var token = body.GetProperty("token").GetString();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", token);
+
+        var me = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.OK, me.StatusCode);
+
+        var user = await me.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal(role, user.GetProperty("role").GetString());
+        Assert.Equal(email, user.GetProperty("email").GetString());
+    }
+
+    [Fact]
+    public async Task MB4_AnonymousRequestIsDenied()
+    {
+        using var client = fixture.CreateClient();
+
+        var response = await client.GetAsync("/api/auth/me");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task MB5_FiveFailedAttemptsLockAccount()
+    {
+        using var client = fixture.CreateClient();
+
+        for (int attempt = 1; attempt <= 5; attempt++)
+        {
+            var response = await client.PostAsJsonAsync("/api/auth/login", new
+            {
+                email = "lockout@kappahl.example",
+                password = "WrongPassword"
+            });
+
+            Assert.Equal(
+                attempt == 5
+                    ? HttpStatusCode.TooManyRequests
+                    : HttpStatusCode.Unauthorized,
+                response.StatusCode);
+        }
+
+        var locked = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = "lockout@kappahl.example",
+            password = "SecondHandDemo!2026"
+        });
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, locked.StatusCode);
+    }
+}
