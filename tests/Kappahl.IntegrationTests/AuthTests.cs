@@ -1117,4 +1117,277 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         }
     }
 
+
+    [Fact]
+    public async Task Admin_UserLifecycle_AndTokenRevocation()
+    {
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var email = $"test-{Guid.NewGuid():N}@kappahl.example";
+        var newEmail = $"updated-{Guid.NewGuid():N}@kappahl.example";
+
+        var storeId = Guid.Parse(
+            "10000000-0000-0000-0000-000000000001");
+
+        var create = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email,
+            password = "SecondHandDemo!2026",
+            role = "StoreStaff",
+            storeId
+        });
+
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+
+        var created = await create.Content.ReadFromJsonAsync<JsonElement>();
+        var id = created.GetProperty("id").GetGuid();
+
+        using var staff = await LoginAs(email);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await staff.GetAsync("/api/auth/me")).StatusCode);
+
+        var update = await admin.PutAsJsonAsync(
+            $"/api/admin/users/{id}", new
+            {
+                email = newEmail,
+                role = "Coordinator",
+                storeId = (Guid?)null
+            });
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var oldToken = await staff.GetAsync("/api/auth/me");
+
+        Assert.Contains(oldToken.StatusCode, new[]
+        {
+            HttpStatusCode.Unauthorized,
+            HttpStatusCode.Forbidden
+        });
+
+        using var coordinator = await LoginAs(newEmail);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await coordinator.GetAsync("/api/statistics")).StatusCode);
+
+        var deactivate = await admin.PostAsync(
+            $"/api/admin/users/{id}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var revoked = await coordinator.GetAsync("/api/auth/me");
+
+        Assert.Contains(revoked.StatusCode, new[]
+        {
+            HttpStatusCode.Unauthorized,
+            HttpStatusCode.Forbidden
+        });
+
+        using var anonymous = fixture.CreateClient();
+
+        var login = await anonymous.PostAsJsonAsync("/api/auth/login", new
+        {
+            email = newEmail,
+            password = "SecondHandDemo!2026"
+        });
+
+        Assert.False(login.IsSuccessStatusCode);
+
+        var accounts = await admin.GetFromJsonAsync<JsonElement>(
+            "/api/admin/users");
+
+        var account = accounts.EnumerateArray()
+            .Single(u => u.GetProperty("id").GetGuid() == id);
+
+        Assert.False(account.GetProperty("isActive").GetBoolean());
+        Assert.Equal("Coordinator", account.GetProperty("role").GetString());
+        Assert.False(account.TryGetProperty("passwordHash", out _));
+
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        foreach (var action in new[]
+        {
+            "UserCreated",
+            "UserUpdated",
+            "UserDeactivated"
+        })
+        {
+            Assert.True(await db.AuditLogs.AnyAsync(a =>
+                a.EntityId == id && a.Action == action));
+        }
+    }
+
+    [Fact]
+    public async Task Admin_RejectsInvalidAndDuplicateAccounts()
+    {
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var missingStore = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email = $"invalid-{Guid.NewGuid():N}@kappahl.example",
+            password = "SecondHandDemo!2026",
+            role = "StoreStaff"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, missingStore.StatusCode);
+
+        var duplicate = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email = "ADMIN@KAPPAHL.EXAMPLE",
+            password = "SecondHandDemo!2026",
+            role = "Admin"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+
+        var invalidRole = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email = $"invalid-{Guid.NewGuid():N}@kappahl.example",
+            password = "SecondHandDemo!2026",
+            role = "Unknown"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalidRole.StatusCode);
+
+        var invalidEmail = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email = "not-an-email",
+            password = "SecondHandDemo!2026",
+            role = "Coordinator"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalidEmail.StatusCode);
+    }
+
+    [Fact]
+    public async Task Admin_StoreClosure_PreservesGarmentsAndIdentifiesRecycling()
+    {
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var number = "T" + Guid.NewGuid().ToString("N")[..12];
+
+        var create = await admin.PostAsJsonAsync("/api/admin/stores", new
+        {
+            storeNumber = number,
+            name = "Testbutik"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, create.StatusCode);
+
+        var data = await create.Content.ReadFromJsonAsync<JsonElement>();
+        var storeId = data.GetProperty("id").GetGuid();
+
+        var duplicate = await admin.PostAsJsonAsync("/api/admin/stores", new
+        {
+            storeNumber = number.ToLowerInvariant(),
+            name = "Duplicerad butik"
+        });
+
+        Assert.Equal(HttpStatusCode.BadRequest, duplicate.StatusCode);
+
+        var update = await admin.PutAsJsonAsync(
+            $"/api/admin/stores/{storeId}", new
+            {
+                storeNumber = number,
+                name = "Uppdaterad testbutik"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var email = $"store-{Guid.NewGuid():N}@kappahl.example";
+
+        var account = await admin.PostAsJsonAsync("/api/admin/users", new
+        {
+            email,
+            password = "SecondHandDemo!2026",
+            role = "StoreStaff",
+            storeId
+        });
+
+        Assert.Equal(HttpStatusCode.OK, account.StatusCode);
+
+        using var staff = await LoginAs(email);
+
+        var garmentId = await CreateActionGarment(staff);
+
+        var close = await admin.PostAsync(
+            $"/api/admin/stores/{storeId}/deactivate", null);
+
+        Assert.Equal(HttpStatusCode.OK, close.StatusCode);
+
+        var closure = await close.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.False(closure.GetProperty("isActive").GetBoolean());
+
+        Assert.Equal(1,
+            closure.GetProperty("recyclingRequired").GetInt32());
+
+        var denied = await staff.PostAsJsonAsync(
+            "/api/intakes", new { });
+
+        Assert.Contains(denied.StatusCode, new[]
+        {
+            HttpStatusCode.Unauthorized,
+            HttpStatusCode.Forbidden
+        });
+
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await coordinator.GetAsync(
+                $"/api/garments/{garmentId}")).StatusCode);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var store = await db.Stores.SingleAsync(s => s.Id == storeId);
+        Assert.False(store.IsActive);
+
+        var garment = await db.Garments.SingleAsync(g => g.Id == garmentId);
+        Assert.Equal("Available", garment.Status.ToString());
+
+        Assert.True(await db.AuditLogs.AnyAsync(a =>
+            a.EntityId == storeId && a.Action == "StoreDeactivated"));
+
+        Assert.True(await db.AuditLogs.AnyAsync(a =>
+            a.GarmentId == garmentId &&
+            a.Action == "StoreClosedRecyclingRequired"));
+    }
+
+    [Fact]
+    public async Task MB4_AdminFunctions_EnforceRoleBoundaries()
+    {
+        using var staff = await LoginAs("staff.nord@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        foreach (var client in new[] { staff, coordinator })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.GetAsync("/api/admin/users")).StatusCode);
+
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.GetAsync("/api/admin/stores")).StatusCode);
+
+            var response = await client.PostAsJsonAsync(
+                "/api/admin/users", new
+                {
+                    email = "forbidden@kappahl.example",
+                    password = "SecondHandDemo!2026",
+                    role = "Admin"
+                });
+
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/garments")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/statistics")).StatusCode);
+    }
+
 }

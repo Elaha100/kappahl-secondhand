@@ -5,6 +5,7 @@ import Garments from './Garments'
 import Recycling from './Recycling'
 import Statistics from './Statistics'
 import Categories from './Categories'
+import AdminManagement from './AdminManagement'
 import './App.css'
 
 type Role = 'StoreStaff' | 'Coordinator' | 'Admin'
@@ -175,9 +176,18 @@ function App() {
               view === 'Kategorier och prisregler' && session.user.role === 'Coordinator' ? (
               <Categories token={session.token} />
             ) : (
-              <section className="panel">
-                Den här funktionen är under utveckling.
-              </section>
+              session.user.role === 'Admin' &&
+(view === 'Användarhantering' || view === 'Butikshantering') ? (
+  <AdminManagement
+    key={view}
+    token={session.token}
+    view={view === 'Användarhantering' ? 'users' : 'stores'}
+  />
+) : (
+  <section className="panel">
+    Den här funktionen är under utveckling.
+  </section>
+)
             )
             )
             )
