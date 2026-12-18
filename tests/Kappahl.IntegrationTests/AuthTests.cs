@@ -285,4 +285,228 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         Assert.Equal(HttpStatusCode.Forbidden,
             (await admin.GetAsync("/api/garments")).StatusCode);
     }
+
+    private static async Task<Guid> CreateActionGarment(HttpClient client)
+    {
+        var intakeResponse = await client.PostAsJsonAsync(
+            "/api/intakes", new object());
+
+        intakeResponse.EnsureSuccessStatusCode();
+
+        var intake = await intakeResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var intakeId = intake.GetProperty("id").GetGuid();
+
+        var response = await client.PostAsJsonAsync(
+            $"/api/intakes/{intakeId}/garments",
+            new
+            {
+                brand = "Kappahl",
+                categoryId = Guid.Parse(
+                    "20000000-0000-0000-0000-000000000002"),
+                size = "M",
+                condition = "A"
+            });
+
+        response.EnsureSuccessStatusCode();
+
+        var garment = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        return garment.GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task MB3_PriceAdjustmentUsesOriginalPrice()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+        var id = await CreateActionGarment(client);
+
+        var garment = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        var original = garment.GetProperty("originalSuggestedPrice")
+            .GetDecimal();
+
+        var upper = decimal.Floor(original * 1.2m);
+        var lower = decimal.Ceiling(original * 0.8m);
+
+        var valid = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = upper, reason = "Test adjustment" });
+
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+
+        var repeated = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = upper + 1, reason = "Repeated adjustment" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, repeated.StatusCode);
+
+        var missingReason = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = lower, reason = "" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+
+        var secondValid = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = lower, reason = "Second adjustment" });
+
+        Assert.Equal(HttpStatusCode.OK, secondValid.StatusCode);
+
+        var updated = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal(original, updated.GetProperty(
+            "originalSuggestedPrice").GetDecimal());
+
+        Assert.Equal(lower, updated.GetProperty(
+            "currentPrice").GetDecimal());
+    }
+
+    [Fact]
+    public async Task MB2_SoldGarmentCannotBeChanged()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+        var id = await CreateActionGarment(client);
+
+        var sold = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.OK, sold.StatusCode);
+
+        var garment = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("Sold", garment.GetProperty("status").GetString());
+
+        var price = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = 120, reason = "Not allowed" });
+
+        Assert.Equal(HttpStatusCode.Conflict, price.StatusCode);
+
+        var correction = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/correct",
+            new
+            {
+                categoryId = garment.GetProperty("categoryId").GetGuid(),
+                size = "L",
+                condition = "B"
+            });
+
+        Assert.Equal(HttpStatusCode.Conflict, correction.StatusCode);
+
+        var undo = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/undo-sale", new object());
+
+        Assert.Equal(HttpStatusCode.OK, undo.StatusCode);
+
+        var updated = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("Available", updated.GetProperty("status").GetString());
+    }
+
+    [Fact]
+    public async Task InvalidationRequiresReasonAndPreservesHistory()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+        var id = await CreateActionGarment(client);
+
+        var missingReason = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/invalidate",
+            new { reason = "" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+
+        var valid = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/invalidate",
+            new { reason = "Duplicate registration" });
+
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+
+        var garment = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("Invalid", garment.GetProperty("status").GetString());
+
+        var history = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}/history");
+
+        Assert.Contains(history.EnumerateArray(), item =>
+            item.GetProperty("action").GetString() == "Invalidated" &&
+            item.GetProperty("reason").GetString() == "Duplicate registration");
+    }
+
+    [Fact]
+    public async Task OtherStoreCannotModifyGarment()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var syd = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+
+        var id = await CreateActionGarment(nord);
+
+        var sold = await syd.PostAsJsonAsync(
+            $"/api/garments/{id}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.Forbidden, sold.StatusCode);
+
+        var price = await syd.PostAsJsonAsync(
+            $"/api/garments/{id}/price",
+            new { price = 120, reason = "Forbidden" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, price.StatusCode);
+
+        var invalid = await syd.PostAsJsonAsync(
+            $"/api/garments/{id}/invalidate",
+            new { reason = "Forbidden" });
+
+        Assert.Equal(HttpStatusCode.Forbidden, invalid.StatusCode);
+
+        var history = await syd.GetAsync(
+            $"/api/garments/{id}/history");
+
+        Assert.Equal(HttpStatusCode.Forbidden, history.StatusCode);
+
+        var coordinatorSale = await coordinator.PostAsJsonAsync(
+            $"/api/garments/{id}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.Forbidden, coordinatorSale.StatusCode);
+    }
+
+    [Fact]
+    public async Task CorrectionRecalculatesPrice()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+        var id = await CreateActionGarment(client);
+
+        var garment = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        var categoryId = garment.GetProperty("categoryId").GetGuid();
+
+        var invalid = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/correct",
+            new { categoryId, size = "INVALID", condition = "B" });
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        var valid = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/correct",
+            new { categoryId, size = "L", condition = "B" });
+
+        Assert.Equal(HttpStatusCode.OK, valid.StatusCode);
+
+        var updated = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("L", updated.GetProperty("size").GetString());
+        Assert.Equal("B", updated.GetProperty("condition").GetString());
+        Assert.Equal(84m, updated.GetProperty("currentPrice").GetDecimal());
+    }
+
 }
