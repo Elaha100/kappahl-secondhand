@@ -127,6 +127,16 @@ builder.Services.AddAuthorization(options =>
 
 var app = builder.Build();
 
+if (app.Configuration.GetValue<bool>("Database:ApplyMigrations"))
+{
+    await using var scope = app.Services.CreateAsyncScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
 if (app.Configuration.GetValue<bool>("Demo:SeedUsers"))
 {
     var demoPassword = app.Configuration["Demo:Password"]
@@ -140,12 +150,22 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi().AllowAnonymous();
 }
 
-app.UseHttpsRedirection();
+if (app.Configuration.GetValue("Security:UseHttpsRedirection", true))
+{
+    app.UseHttpsRedirection();
+}
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
+app.MapGet("/health", () => Results.Ok(new
+{
+    status = "ok"
+})).AllowAnonymous();
+
 app.Run();
 
 public partial class Program { }
-
