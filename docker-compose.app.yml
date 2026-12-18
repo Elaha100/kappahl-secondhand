@@ -1,0 +1,24 @@
+﻿services:
+  db:
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kappahl -d kappahl"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    image: kappahl-secondhand:local
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    environment:
+      ConnectionStrings__DefaultConnection: "Host=db;Port=5432;Database=kappahl;Username=kappahl;Password=${POSTGRES_PASSWORD}"
+      Jwt__Key: "${JWT_KEY:?Set JWT_KEY}"
+      Database__ApplyMigrations: "true"
+      Demo__SeedUsers: "true"
+      Demo__Password: "${DEMO_PASSWORD:?Set DEMO_PASSWORD}"
+    depends_on:
+      db:
+        condition: service_healthy
