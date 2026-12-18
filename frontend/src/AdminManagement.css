@@ -1,0 +1,79 @@
+﻿.admin-layout {
+  display: grid;
+  gap: 20px;
+}
+
+.admin-form {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.admin-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+
+.admin-form input,
+.admin-form select {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.admin-form small {
+  color: #5c6e63;
+  font-weight: 400;
+}
+
+.admin-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-actions button {
+  width: auto;
+  white-space: normal;
+}
+
+.admin-danger {
+  background: #913b3b;
+  color: white;
+}
+
+.admin-danger:hover {
+  background: #783030;
+}
+
+.admin-secondary {
+  background: #e5eae5;
+  color: #214b35;
+}
+
+.admin-active {
+  color: #245c39;
+  font-weight: 600;
+}
+
+.admin-inactive {
+  color: #805819;
+  font-weight: 600;
+}
+
+.admin-success,
+.admin-error {
+  border-radius: 6px;
+  padding: 14px;
+}
+
+.admin-success {
+  background: #e5f2e7;
+  color: #245c39;
+}
+
+.admin-error {
+  background: #f9e4e4;
+  color: #8a3030;
+}
