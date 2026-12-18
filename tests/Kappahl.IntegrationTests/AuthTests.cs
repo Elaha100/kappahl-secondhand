@@ -1,4 +1,5 @@
-﻿using System.Net;
+﻿using Microsoft.Extensions.DependencyInjection;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -507,6 +508,167 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         Assert.Equal("L", updated.GetProperty("size").GetString());
         Assert.Equal("B", updated.GetProperty("condition").GetString());
         Assert.Equal(84m, updated.GetProperty("currentPrice").GetDecimal());
+    }
+
+
+    private async Task SetGarmentAge(Guid id, int days)
+    {
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var garment = await db.Garments.SingleAsync(g => g.Id == id);
+
+        garment.RegisteredAt = DateTime.UtcNow
+            .AddDays(-days).AddMinutes(-1);
+
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public async Task RecyclingListFiltersAgeStoreAndStatus()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var syd = await LoginAs("staff.syd@kappahl.example");
+
+        var eligible = await CreateActionGarment(nord);
+        var recent = await CreateActionGarment(nord);
+        var otherStore = await CreateActionGarment(syd);
+        var sold = await CreateActionGarment(nord);
+
+        await SetGarmentAge(eligible, 60);
+        await SetGarmentAge(recent, 59);
+        await SetGarmentAge(otherStore, 65);
+        await SetGarmentAge(sold, 70);
+
+        var saleResponse = await nord.PostAsJsonAsync(
+            $"/api/garments/{sold}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.OK, saleResponse.StatusCode);
+
+        var list = await nord.GetFromJsonAsync<JsonElement>(
+            "/api/recycling");
+
+        Assert.Contains(list.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == eligible);
+
+        Assert.DoesNotContain(list.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == recent);
+
+        Assert.DoesNotContain(list.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == otherStore);
+
+        Assert.DoesNotContain(list.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == sold);
+    }
+
+    [Fact]
+    public async Task RecyclingRequiresAgeAndManualConfirmation()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+
+        var id = await CreateActionGarment(client);
+
+        var tooEarly = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/recycle", new object());
+
+        Assert.Equal(HttpStatusCode.Conflict, tooEarly.StatusCode);
+
+        await SetGarmentAge(id, 65);
+
+        var before = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("Available",
+            before.GetProperty("status").GetString());
+
+        var recycled = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/recycle", new object());
+
+        Assert.Equal(HttpStatusCode.OK, recycled.StatusCode);
+
+        var after = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}");
+
+        Assert.Equal("Recycled",
+            after.GetProperty("status").GetString());
+
+        Assert.NotEqual(JsonValueKind.Null,
+            after.GetProperty("recycledAt").ValueKind);
+
+        var list = await client.GetFromJsonAsync<JsonElement>(
+            "/api/recycling");
+
+        Assert.DoesNotContain(list.EnumerateArray(), item =>
+            item.GetProperty("id").GetGuid() == id);
+
+        var history = await client.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{id}/history");
+
+        Assert.Contains(history.EnumerateArray(), item =>
+            item.GetProperty("action").GetString() == "Recycled" &&
+            item.GetProperty("email").GetString() ==
+                "staff.nord@kappahl.example");
+    }
+
+    [Fact]
+    public async Task RecyclingDeniesOtherStoreAndRoles()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var syd = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var id = await CreateActionGarment(nord);
+        await SetGarmentAge(id, 65);
+
+        var otherStore = await syd.PostAsJsonAsync(
+            $"/api/garments/{id}/recycle", new object());
+
+        Assert.Equal(HttpStatusCode.Forbidden, otherStore.StatusCode);
+
+        var coordinatorAction = await coordinator.PostAsJsonAsync(
+            $"/api/garments/{id}/recycle", new object());
+
+        Assert.Equal(HttpStatusCode.Forbidden, coordinatorAction.StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await coordinator.GetAsync("/api/recycling")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/recycling")).StatusCode);
+    }
+
+    [Fact]
+    public async Task OldSaleCannotBeUndone()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+
+        var id = await CreateActionGarment(client);
+
+        var sold = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.OK, sold.StatusCode);
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var garment = await db.Garments.SingleAsync(g => g.Id == id);
+
+            garment.SoldAt = DateTime.UtcNow.AddDays(-1);
+
+            await db.SaveChangesAsync();
+        }
+
+        var undo = await client.PostAsJsonAsync(
+            $"/api/garments/{id}/undo-sale", new object());
+
+        Assert.Equal(HttpStatusCode.Conflict, undo.StatusCode);
     }
 
 }
