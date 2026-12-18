@@ -2,6 +2,7 @@
 import type { FormEvent } from 'react'
 import Registration from './Registration'
 import Garments from './Garments'
+import Recycling from './Recycling'
 import './App.css'
 
 type Role = 'StoreStaff' | 'Coordinator' | 'Admin'
@@ -163,9 +164,13 @@ function App() {
           <Garments token={session.token}
             coordinator={session.user.role === 'Coordinator'} />
         ) : (
-          <section className="panel">
-            Den här funktionen är under utveckling.
-          </section>
+          view === 'Återvinning' && session.user.role === 'StoreStaff' ? (
+              <Recycling token={session.token} />
+            ) : (
+              <section className="panel">
+                Den här funktionen är under utveckling.
+              </section>
+            )
         )
         )}
       </main>
@@ -174,6 +179,7 @@ function App() {
 }
 
 export default App
+
 
 
 

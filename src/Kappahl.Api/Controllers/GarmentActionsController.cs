@@ -28,6 +28,11 @@ public class GarmentActionsController(AppDbContext db) : ControllerBase
     public Task<IActionResult> Sell(Guid id)
         => Change(id, "Sold");
 
+    [HttpPost("recycle")]
+    [Authorize(Roles = "StoreStaff")]
+    public Task<IActionResult> Recycle(Guid id)
+        => Change(id, "Recycled");
+
     [HttpPost("undo-sale")]
     [Authorize(Roles = "StoreStaff")]
     public Task<IActionResult> UndoSale(Guid id)
@@ -113,6 +118,17 @@ public class GarmentActionsController(AppDbContext db) : ControllerBase
 
                     garment.Status = GarmentStatus.Available;
                     garment.SoldAt = null;
+                    break;
+
+                case "Recycled":
+                    if (garment.RegisteredAt > now.AddDays(-60))
+                        return Conflict(new
+                        {
+                            message = "Plagget måste ha varit osålt i minst 60 dagar."
+                        });
+
+                    garment.Status = GarmentStatus.Recycled;
+                    garment.RecycledAt = now;
                     break;
 
                 case "Invalidated":
@@ -286,3 +302,4 @@ public record GarmentCorrectionRequest(
     Guid CategoryId,
     string? Size,
     string? Condition);
+
