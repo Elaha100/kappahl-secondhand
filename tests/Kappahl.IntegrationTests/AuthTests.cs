@@ -1574,4 +1574,227 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
             (await admin.GetAsync("/api/garments")).StatusCode);
     }
 
+
+    [Fact]
+    public async Task Security_DeniedRequestsLeaveDatabaseUnchanged()
+    {
+        using var north = await LoginAs("staff.nord@kappahl.example");
+        using var south = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+        using var anonymous = fixture.CreateClient();
+
+        var id = await CreateActionGarment(north);
+
+        using var initialScope = fixture.Factory.Services.CreateScope();
+
+        var initialDb =
+            initialScope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var before = await initialDb.Garments.AsNoTracking()
+            .SingleAsync(g => g.Id == id);
+
+        var auditCount = await initialDb.AuditLogs.CountAsync(
+            a => a.GarmentId == id);
+
+        var ruleCount = await initialDb.PriceRules.CountAsync(
+            r => r.CategoryId == before.CategoryId);
+
+        var read = await south.GetAsync($"/api/garments/{id}");
+
+        Assert.Equal(HttpStatusCode.Forbidden, read.StatusCode);
+
+        var body = await read.Content.ReadAsStringAsync();
+
+        Assert.False(body.Contains(before.GarmentNumber,
+            StringComparison.OrdinalIgnoreCase));
+
+        Assert.False(body.Contains(id.ToString(),
+            StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal(HttpStatusCode.Unauthorized,
+            (await anonymous.GetAsync($"/api/garments/{id}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await south.GetAsync(
+                $"/api/garments/{id}/history")).StatusCode);
+
+        foreach (var client in new[] { south, coordinator })
+        {
+            var price = await client.PostAsJsonAsync(
+                $"/api/garments/{id}/price", new
+                {
+                    price = before.CurrentPrice,
+                    reason = "Obehörigt försök"
+                });
+
+            Assert.Equal(HttpStatusCode.Forbidden, price.StatusCode);
+
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.PostAsync(
+                    $"/api/garments/{id}/sell", null)).StatusCode);
+
+            var correction = await client.PostAsJsonAsync(
+                $"/api/garments/{id}/correct", new
+                {
+                    categoryId = before.CategoryId,
+                    size = before.Size,
+                    condition = before.Condition
+                });
+
+            Assert.Equal(HttpStatusCode.Forbidden, correction.StatusCode);
+        }
+
+        var ruleChange = await north.PostAsJsonAsync(
+            $"/api/categories/{before.CategoryId}/price", new
+            {
+                basePrice = 999m
+            });
+
+        Assert.Equal(HttpStatusCode.Forbidden, ruleChange.StatusCode);
+
+        var blockedEmail =
+            $"blocked-{Guid.NewGuid():N}@kappahl.example";
+
+        foreach (var client in new[] { north, coordinator })
+        {
+            var createUser = await client.PostAsJsonAsync(
+                "/api/admin/users", new
+                {
+                    email = blockedEmail,
+                    password = "SecondHandDemo!2026",
+                    role = "Admin"
+                });
+
+            Assert.Equal(HttpStatusCode.Forbidden, createUser.StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/garments")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/statistics")).StatusCode);
+
+        using var finalScope = fixture.Factory.Services.CreateScope();
+
+        var db = finalScope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var after = await db.Garments.AsNoTracking()
+            .SingleAsync(g => g.Id == id);
+
+        Assert.Equal(before.CurrentPrice, after.CurrentPrice);
+        Assert.Equal(before.OriginalSuggestedPrice, after.OriginalSuggestedPrice);
+        Assert.Equal(before.Status, after.Status);
+        Assert.Equal(before.CategoryId, after.CategoryId);
+        Assert.Equal(before.Size, after.Size);
+        Assert.Equal(before.Condition, after.Condition);
+        Assert.Equal(before.SoldAt, after.SoldAt);
+        Assert.Equal(before.RecycledAt, after.RecycledAt);
+
+        Assert.Equal(auditCount, await db.AuditLogs.CountAsync(
+            a => a.GarmentId == id));
+
+        Assert.Equal(ruleCount, await db.PriceRules.CountAsync(
+            r => r.CategoryId == before.CategoryId));
+
+        Assert.False(await db.Users.AnyAsync(
+            u => u.Email == blockedEmail));
+    }
+
+    [Fact]
+    public async Task Security_PriceBoundariesAndSoldPriceProtection()
+    {
+        using var staff = await LoginAs("staff.nord@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+
+        var categoryId = await CreateTestCategory(coordinator, 100m);
+
+        var id = await RegisterCategoryGarment(
+            staff, categoryId, "A");
+
+        async Task VerifyPrice(decimal expected, string status)
+        {
+            var detail = await staff.GetFromJsonAsync<JsonElement>(
+                $"/api/garments/{id}");
+
+            Assert.Equal(100m,
+                detail.GetProperty("originalSuggestedPrice").GetDecimal());
+
+            Assert.Equal(expected,
+                detail.GetProperty("currentPrice").GetDecimal());
+
+            Assert.Equal(status,
+                detail.GetProperty("status").GetString());
+        }
+
+        await VerifyPrice(100m, "Available");
+
+        foreach (var price in new[] { 80m, 120m })
+        {
+            var accepted = await staff.PostAsJsonAsync(
+                $"/api/garments/{id}/price", new
+                {
+                    price,
+                    reason = "Test av tillåten prisgräns"
+                });
+
+            Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
+            await VerifyPrice(price, "Available");
+        }
+
+        foreach (var price in new[] { 79m, 121m, 144m })
+        {
+            var denied = await staff.PostAsJsonAsync(
+                $"/api/garments/{id}/price", new
+                {
+                    price,
+                    reason = "Test av otillåten prisgräns"
+                });
+
+            Assert.Equal(HttpStatusCode.BadRequest, denied.StatusCode);
+
+            await VerifyPrice(120m, "Available");
+        }
+
+        var missingReason = await staff.PostAsJsonAsync(
+            $"/api/garments/{id}/price", new
+            {
+                price = 100m,
+                reason = ""
+            });
+
+        Assert.Equal(HttpStatusCode.BadRequest, missingReason.StatusCode);
+
+        await VerifyPrice(120m, "Available");
+
+        var sold = await staff.PostAsync(
+            $"/api/garments/{id}/sell", null);
+
+        Assert.Equal(HttpStatusCode.OK, sold.StatusCode);
+
+        var changeSold = await staff.PostAsJsonAsync(
+            $"/api/garments/{id}/price", new
+            {
+                price = 100m,
+                reason = "Försök ändra sålt plagg"
+            });
+
+        Assert.Equal(HttpStatusCode.Conflict, changeSold.StatusCode);
+
+        await VerifyPrice(120m, "Sold");
+
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var garment = await db.Garments.AsNoTracking()
+            .SingleAsync(g => g.Id == id);
+
+        Assert.Equal(120m, garment.CurrentPrice);
+        Assert.Equal("Sold", garment.Status.ToString());
+
+        Assert.Equal(2, await db.AuditLogs.CountAsync(a =>
+            a.GarmentId == id && a.Action == "PriceAdjusted"));
+    }
+
 }
