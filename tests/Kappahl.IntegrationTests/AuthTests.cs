@@ -222,4 +222,67 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
+
+    [Fact]
+    public async Task MB1_StoreIsolation()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var syd = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var catalog = await nord.GetFromJsonAsync<JsonElement>(
+            "/api/intakes/catalog");
+
+        var category = catalog.GetProperty("categories")
+            .EnumerateArray().First();
+
+        var intakeResponse = await nord.PostAsync("/api/intakes", null);
+        Assert.Equal(HttpStatusCode.OK, intakeResponse.StatusCode);
+
+        var intake = await intakeResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var intakeId = intake.GetProperty("id").GetGuid();
+
+        var request = new
+        {
+            brand = "Kappahl",
+            categoryId = category.GetProperty("id").GetGuid(),
+            size = "M",
+            condition = "A"
+        };
+
+        var registered = await nord.PostAsJsonAsync(
+            $"/api/intakes/{intakeId}/garments", request);
+
+        Assert.Equal(HttpStatusCode.OK, registered.StatusCode);
+
+        var garment = await registered.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var garmentId = garment.GetProperty("id").GetGuid();
+
+        var nordList = await nord.GetFromJsonAsync<JsonElement>("/api/garments");
+        var sydList = await syd.GetFromJsonAsync<JsonElement>("/api/garments");
+
+        Assert.Contains(nordList.EnumerateArray(),
+            g => g.GetProperty("id").GetGuid() == garmentId);
+
+        Assert.DoesNotContain(sydList.EnumerateArray(),
+            g => g.GetProperty("id").GetGuid() == garmentId);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await syd.GetAsync($"/api/garments/{garmentId}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await syd.PostAsJsonAsync(
+                $"/api/intakes/{intakeId}/garments", request)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await coordinator.GetAsync($"/api/garments/{garmentId}")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/garments")).StatusCode);
+    }
 }

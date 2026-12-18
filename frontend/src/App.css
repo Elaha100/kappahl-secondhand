@@ -214,3 +214,44 @@ button:hover:not(:disabled) {
 .success p {
   margin-bottom: 0;
 }
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.filters > div {
+  flex: 1;
+  min-width: 180px;
+}
+
+.filters label {
+  display: block;
+  margin-bottom: 8px;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+
+th, td {
+  text-align: left;
+  padding: 14px 12px;
+  border-bottom: 1px solid #dce5dc;
+}
+
+th {
+  background: #eef4ed;
+  white-space: nowrap;
+}
+
+td button {
+  padding: 8px 12px;
+}

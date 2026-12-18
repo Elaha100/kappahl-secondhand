@@ -1,6 +1,7 @@
 ﻿import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import Registration from './Registration'
+import Garments from './Garments'
 import './App.css'
 
 type Role = 'StoreStaff' | 'Coordinator' | 'Admin'
@@ -158,9 +159,14 @@ function App() {
         {view === 'Registrera plagg' && session.user.role === 'StoreStaff' ? (
           <Registration token={session.token} />
         ) : (
+          view === 'Butikens plagg' || view === 'Plaggöversikt' ? (
+          <Garments token={session.token}
+            coordinator={session.user.role === 'Coordinator'} />
+        ) : (
           <section className="panel">
             Den här funktionen är under utveckling.
           </section>
+        )
         )}
       </main>
     </div>
@@ -168,5 +174,6 @@ function App() {
 }
 
 export default App
+
 
 
