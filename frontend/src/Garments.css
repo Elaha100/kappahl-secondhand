@@ -1,0 +1,118 @@
+﻿.garment-layout {
+  display: grid;
+  gap: 20px;
+}
+
+.garment-table-scroll {
+  overflow-x: auto;
+}
+
+.garment-table-scroll table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.garment-number {
+  background: transparent;
+  color: #234c38;
+  text-decoration: underline;
+  padding: 0;
+  text-align: left;
+}
+
+.garment-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 20px;
+}
+
+.garment-details dt {
+  color: #5c6e63;
+  font-size: 13px;
+}
+
+.garment-details dd {
+  margin: 4px 0 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.garment-detail-heading,
+.garment-button-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.garment-detail-heading {
+  justify-content: space-between;
+}
+
+.garment-actions {
+  display: grid;
+  gap: 18px;
+  margin-top: 24px;
+  border-top: 1px solid #dce5dc;
+  padding-top: 24px;
+}
+
+.garment-form {
+  display: grid;
+  gap: 14px;
+  background: #f0f4ef;
+  padding: 20px;
+  border-radius: 12px;
+}
+
+.garment-form label {
+  display: grid;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.garment-form textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 12px;
+  border: 1px solid #cbd4cb;
+  border-radius: 6px;
+  font: inherit;
+  box-sizing: border-box;
+}
+
+.garment-secondary {
+  background: #e5ece5;
+  color: #234c38;
+}
+
+.garment-danger {
+  background: #963d3d;
+  color: white;
+}
+
+.garment-success {
+  color: #245c39;
+  background: #e6f4e8;
+  padding: 12px;
+  border-radius: 6px;
+}
+
+.garment-history article {
+  border-top: 1px solid #dce5dc;
+  padding: 16px 0;
+}
+
+.garment-history pre {
+  background: #eef2ed;
+  padding: 12px;
+  border-radius: 6px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.garment-history summary {
+  cursor: pointer;
+  color: #234c38;
+}
