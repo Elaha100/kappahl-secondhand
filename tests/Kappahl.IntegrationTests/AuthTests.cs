@@ -1390,4 +1390,188 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
             (await admin.GetAsync("/api/statistics")).StatusCode);
     }
 
+
+    [Fact]
+    public async Task Recycling_CanBeUndoneSameDay()
+    {
+        using var staff = await LoginAs("staff.nord@kappahl.example");
+        using var otherStore = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+
+        var id = await CreateActionGarment(staff);
+        await SetGarmentAge(id, 61);
+
+        var recycle = await staff.PostAsync(
+            $"/api/garments/{id}/recycle", null);
+
+        Assert.Equal(HttpStatusCode.OK, recycle.StatusCode);
+
+        var today = await staff.GetFromJsonAsync<JsonElement>(
+            "/api/recycling/today");
+
+        Assert.Contains(today.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == id);
+
+        var otherToday = await otherStore.GetFromJsonAsync<JsonElement>(
+            "/api/recycling/today");
+
+        Assert.DoesNotContain(otherToday.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == id);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await otherStore.PostAsync(
+                $"/api/garments/{id}/undo-recycling", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await coordinator.PostAsync(
+                $"/api/garments/{id}/undo-recycling", null)).StatusCode);
+
+        var undo = await staff.PostAsync(
+            $"/api/garments/{id}/undo-recycling", null);
+
+        Assert.Equal(HttpStatusCode.OK, undo.StatusCode);
+
+        var eligible = await staff.GetFromJsonAsync<JsonElement>(
+            "/api/recycling");
+
+        Assert.Contains(eligible.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == id);
+
+        var updatedToday = await staff.GetFromJsonAsync<JsonElement>(
+            "/api/recycling/today");
+
+        Assert.DoesNotContain(updatedToday.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == id);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var garment = await db.Garments.SingleAsync(g => g.Id == id);
+
+        Assert.Equal("Available", garment.Status.ToString());
+        Assert.Null(garment.RecycledAt);
+
+        Assert.True(await db.AuditLogs.AnyAsync(a =>
+            a.GarmentId == id && a.Action == "RecyclingUndone"));
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await staff.PostAsync(
+                $"/api/garments/{id}/undo-recycling", null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Recycling_CannotBeUndoneFromEarlierDay()
+    {
+        using var staff = await LoginAs("staff.nord@kappahl.example");
+
+        var id = await CreateActionGarment(staff);
+        await SetGarmentAge(id, 65);
+
+        Assert.Equal(HttpStatusCode.OK,
+            (await staff.PostAsync(
+                $"/api/garments/{id}/recycle", null)).StatusCode);
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var garment = await db.Garments.SingleAsync(g => g.Id == id);
+            garment.RecycledAt = DateTime.UtcNow.AddDays(-2);
+
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(HttpStatusCode.Conflict,
+            (await staff.PostAsync(
+                $"/api/garments/{id}/undo-recycling", null)).StatusCode);
+
+        var today = await staff.GetFromJsonAsync<JsonElement>(
+            "/api/recycling/today");
+
+        Assert.DoesNotContain(today.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == id);
+
+        using var verification = fixture.Factory.Services.CreateScope();
+
+        var verificationDb =
+            verification.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        var unchanged = await verificationDb.Garments
+            .SingleAsync(g => g.Id == id);
+
+        Assert.Equal("Recycled", unchanged.Status.ToString());
+    }
+
+    [Fact]
+    public async Task Coordinator_CanReviewGarmentsAndPriceHistory()
+    {
+        using var north = await LoginAs("staff.nord@kappahl.example");
+        using var south = await LoginAs("staff.syd@kappahl.example");
+        using var coordinator = await LoginAs("coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var northId = await CreateActionGarment(north);
+        var southId = await CreateActionGarment(south);
+
+        var original = await coordinator.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{northId}");
+
+        var originalPrice = original.GetProperty(
+            "originalSuggestedPrice").GetDecimal();
+
+        var adjustedPrice = originalPrice + 1m;
+
+        var adjustment = await north.PostAsJsonAsync(
+            $"/api/garments/{northId}/price", new
+            {
+                price = adjustedPrice,
+                reason = "Test av manuell prisjustering"
+            });
+
+        Assert.Equal(HttpStatusCode.OK, adjustment.StatusCode);
+
+        var garments = await coordinator.GetFromJsonAsync<JsonElement>(
+            "/api/garments");
+
+        Assert.Contains(garments.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == northId);
+
+        Assert.Contains(garments.EnumerateArray(), g =>
+            g.GetProperty("id").GetGuid() == southId);
+
+        var detail = await coordinator.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{northId}");
+
+        Assert.Equal(originalPrice,
+            detail.GetProperty("originalSuggestedPrice").GetDecimal());
+
+        Assert.Equal(adjustedPrice,
+            detail.GetProperty("currentPrice").GetDecimal());
+
+        Assert.Equal("Available",
+            detail.GetProperty("status").GetString());
+
+        var history = await coordinator.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{northId}/history");
+
+        var log = history.EnumerateArray().First(a =>
+            a.GetProperty("action").GetString() == "PriceAdjusted");
+
+        Assert.Equal("Test av manuell prisjustering",
+            log.GetProperty("reason").GetString());
+
+        Assert.Equal("staff.nord@kappahl.example",
+            log.GetProperty("email").GetString());
+
+        Assert.True(log.TryGetProperty("createdAt", out _));
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await coordinator.PostAsync(
+                $"/api/garments/{northId}/sell", null)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/garments")).StatusCode);
+    }
+
 }

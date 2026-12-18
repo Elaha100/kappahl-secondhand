@@ -12,8 +12,37 @@ type RecyclingItem = {
   daysOnHanger: number
 }
 
+type RecycledToday = {
+  id: string
+  garmentNumber: string
+  brand: string
+  category: string
+  size: string
+  recycledAt: string
+}
+
+async function getRows<T>(token: string, path: string): Promise<T[]> {
+  const response = await fetch(path, {
+    headers: { Authorization: `Bearer ${token}` },
+  })
+
+  if (!response.ok) {
+    throw new Error('Kunde inte hämta återvinningslistan.')
+  }
+
+  return response.json()
+}
+
+function getLists(token: string) {
+  return Promise.all([
+    getRows<RecyclingItem>(token, '/api/recycling'),
+    getRows<RecycledToday>(token, '/api/recycling/today'),
+  ])
+}
+
 export default function Recycling({ token }: { token: string }) {
   const [items, setItems] = useState<RecyclingItem[]>([])
+  const [recent, setRecent] = useState<RecycledToday[]>([])
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -22,18 +51,12 @@ export default function Recycling({ token }: { token: string }) {
   useEffect(() => {
     let active = true
 
-    fetch('/api/recycling', {
-      headers: { Authorization: `Bearer ${token}` },
-    })
-      .then(async response => {
-        if (!response.ok) {
-          throw new Error('Kunde inte hämta återvinningslistan.')
+    void getLists(token)
+      .then(([eligible, today]) => {
+        if (active) {
+          setItems(eligible)
+          setRecent(today)
         }
-
-        return response.json() as Promise<RecyclingItem[]>
-      })
-      .then(rows => {
-        if (active) setItems(rows)
       })
       .catch(e => {
         if (active) setError(e.message)
@@ -45,18 +68,25 @@ export default function Recycling({ token }: { token: string }) {
     return () => { active = false }
   }, [token])
 
-  async function recycle(item: RecyclingItem) {
-    if (!window.confirm(
-      `Bekräfta återvinning av ${item.garmentNumber}?`,
-    )) return
+  async function change(
+    item: RecyclingItem | RecycledToday,
+    undo: boolean,
+  ) {
+    const question = undo
+      ? `Ångra återvinningen av ${item.garmentNumber}?`
+      : `Bekräfta återvinning av ${item.garmentNumber}?`
+
+    if (!window.confirm(question)) return
 
     setBusy(true)
     setError('')
     setMessage('')
 
     try {
+      const action = undo ? 'undo-recycling' : 'recycle'
+
       const response = await fetch(
-        `/api/garments/${item.id}/recycle`,
+        `/api/garments/${item.id}/${action}`,
         {
           method: 'POST',
           headers: { Authorization: `Bearer ${token}` },
@@ -65,14 +95,18 @@ export default function Recycling({ token }: { token: string }) {
 
       if (!response.ok) {
         const body = await response.json().catch(() => null)
-
         throw new Error(
-          body?.message || 'Återvinningen kunde inte genomföras.',
+          body?.message || 'Åtgärden kunde inte genomföras.',
         )
       }
 
-      setItems(current => current.filter(row => row.id !== item.id))
-      setMessage(`${item.garmentNumber} har markerats som återvunnet.`)
+      setMessage(undo
+        ? `${item.garmentNumber} är åter tillgängligt.`
+        : `${item.garmentNumber} har markerats som återvunnet.`)
+
+      const [eligible, today] = await getLists(token)
+      setItems(eligible)
+      setRecent(today)
     } catch (e) {
       setError((e as Error).message)
     } finally {
@@ -123,7 +157,7 @@ export default function Recycling({ token }: { token: string }) {
                     <td>{item.daysOnHanger}</td>
                     <td>
                       <button disabled={busy}
-                        onClick={() => void recycle(item)}>
+                        onClick={() => void change(item, false)}>
                         Bekräfta återvinning
                       </button>
                     </td>
@@ -133,6 +167,56 @@ export default function Recycling({ token }: { token: string }) {
             </table>
           </div>
         </>
+      )}
+
+      <hr />
+
+      <h2>Återvunna idag</h2>
+
+      <p>En felaktig återvinningsmarkering kan ångras samma kalenderdag.</p>
+
+      {!loading && !error && recent.length === 0 && (
+        <p>Inga plagg har markerats som återvunna idag.</p>
+      )}
+
+      {recent.length > 0 && (
+        <div className="garment-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Plaggnummer</th>
+                <th>Varumärke</th>
+                <th>Kategori</th>
+                <th>Storlek</th>
+                <th>Återvunnet kl.</th>
+                <th>Åtgärd</th>
+              </tr>
+            </thead>
+            <tbody>
+              {recent.map(item => (
+                <tr key={item.id}>
+                  <td>{item.garmentNumber}</td>
+                  <td>{item.brand}</td>
+                  <td>{item.category}</td>
+                  <td>{item.size}</td>
+                  <td>
+                    {new Date(item.recycledAt).toLocaleTimeString('sv-SE', {
+                      timeZone: 'Europe/Stockholm',
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                  </td>
+                  <td>
+                    <button disabled={busy}
+                      onClick={() => void change(item, true)}>
+                      Ångra återvinning
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </section>
   )
