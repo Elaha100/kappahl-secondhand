@@ -132,4 +132,94 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
 
         Assert.Equal(HttpStatusCode.TooManyRequests, locked.StatusCode);
     }
+
+    private async Task<HttpClient> LoginAs(string email)
+    {
+        var client = fixture.CreateClient();
+
+        var response = await client.PostAsJsonAsync("/api/auth/login", new
+        {
+            email,
+            password = "SecondHandDemo!2026"
+        });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var data = await response.Content.ReadFromJsonAsync<JsonElement>();
+
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue(
+                "Bearer", data.GetProperty("token").GetString());
+
+        return client;
+    }
+
+    [Fact]
+    public async Task RegistrationFlowSavesTwoGarments()
+    {
+        using var client = await LoginAs("staff.nord@kappahl.example");
+
+        var catalog = await client.GetFromJsonAsync<JsonElement>(
+            "/api/intakes/catalog");
+
+        var category = catalog.GetProperty("categories")
+            .EnumerateArray()
+            .Single(c => c.GetProperty("name").GetString() == "Byxor");
+
+        var categoryId = category.GetProperty("id").GetGuid();
+
+        var intakeResponse = await client.PostAsync("/api/intakes", null);
+        Assert.Equal(HttpStatusCode.OK, intakeResponse.StatusCode);
+
+        var intake = await intakeResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var intakeId = intake.GetProperty("id").GetGuid();
+
+        var request = new
+        {
+            brand = "Kappahl",
+            categoryId,
+            size = "M",
+            condition = "B"
+        };
+
+        var first = await client.PostAsJsonAsync(
+            $"/api/intakes/{intakeId}/garments", request);
+
+        var second = await client.PostAsJsonAsync(
+            $"/api/intakes/{intakeId}/garments", request);
+
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, second.StatusCode);
+
+        var firstGarment = await first.Content.ReadFromJsonAsync<JsonElement>();
+        var secondGarment = await second.Content.ReadFromJsonAsync<JsonElement>();
+
+        Assert.Equal(84m, firstGarment.GetProperty("currentPrice").GetDecimal());
+
+        Assert.NotEqual(
+            firstGarment.GetProperty("garmentNumber").GetString(),
+            secondGarment.GetProperty("garmentNumber").GetString());
+
+        var intakes = await client.GetFromJsonAsync<JsonElement>(
+            "/api/intakes/today");
+
+        var saved = intakes.EnumerateArray()
+            .Single(i => i.GetProperty("id").GetGuid() == intakeId);
+
+        Assert.Equal(2, saved.GetProperty("count").GetInt32());
+    }
+
+    [Theory]
+    [InlineData("coordinator@kappahl.example")]
+    [InlineData("admin@kappahl.example")]
+    public async Task OtherRolesCannotCreateIntake(string email)
+    {
+        using var client = await LoginAs(email);
+
+        var response = await client.PostAsync("/api/intakes", null);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
 }

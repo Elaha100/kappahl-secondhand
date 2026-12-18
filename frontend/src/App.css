@@ -145,3 +145,72 @@ button:hover:not(:disabled) {
     padding: 20px;
   }
 }
+
+.registration {
+  max-width: 800px;
+  display: grid;
+  gap: 16px;
+}
+
+.registration h2 {
+  font-size: 19px;
+  margin-bottom: 4px;
+}
+
+.registration fieldset {
+  border: 0;
+  padding: 0;
+  margin: 8px 0;
+}
+
+.registration legend {
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.condition-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.condition-options button {
+  flex: 1;
+  min-height: 55px;
+}
+
+.secondary {
+  color: #234e37;
+  background: #e8eee8;
+}
+
+.secondary:hover:not(:disabled) {
+  color: white;
+}
+
+.selected {
+  background: #234e37;
+}
+
+.price-box {
+  background: #eef4ed;
+  padding: 20px;
+  border-radius: 8px;
+}
+
+.price-box strong {
+  display: block;
+  font-size: 32px;
+  margin-top: 6px;
+}
+
+.success {
+  padding: 16px;
+  color: #234e37;
+  background: #e4f2e7;
+  border-radius: 8px;
+}
+
+.success p {
+  margin-bottom: 0;
+}
