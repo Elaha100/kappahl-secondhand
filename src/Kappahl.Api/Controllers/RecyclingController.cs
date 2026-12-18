@@ -58,5 +58,46 @@ public class RecyclingController(AppDbContext db) : ControllerBase
             daysOnHanger = (int)(now - g.RegisteredAt).TotalDays
         }));
     }
-}
 
+    [HttpGet("today")]
+    public async Task<IActionResult> GetRecycledToday()
+    {
+        var userId = Guid.Parse(User.FindFirst("sub")!.Value);
+
+        var user = await db.Users.AsNoTracking()
+            .SingleAsync(u => u.Id == userId);
+
+        if (user.StoreId == null)
+            return Forbid();
+
+        var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Stockholm");
+
+        var today = TimeZoneInfo.ConvertTimeFromUtc(
+            DateTime.UtcNow, zone).Date;
+
+        var start = TimeZoneInfo.ConvertTimeToUtc(today, zone);
+        var end = TimeZoneInfo.ConvertTimeToUtc(today.AddDays(1), zone);
+
+        var garments = await (
+            from garment in db.Garments.AsNoTracking()
+            join intake in db.Intakes on garment.IntakeId equals intake.Id
+            join category in db.Categories on garment.CategoryId equals category.Id
+            where intake.StoreId == user.StoreId &&
+                  garment.Status == GarmentStatus.Recycled &&
+                  garment.RecycledAt != null &&
+                  garment.RecycledAt >= start &&
+                  garment.RecycledAt < end
+            orderby garment.RecycledAt descending
+            select new
+            {
+                garment.Id,
+                garment.GarmentNumber,
+                garment.Brand,
+                Category = category.Name,
+                garment.Size,
+                garment.RecycledAt
+            }).ToListAsync();
+
+        return Ok(garments);
+    }
+}

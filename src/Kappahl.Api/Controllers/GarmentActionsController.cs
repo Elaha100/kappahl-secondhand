@@ -38,6 +38,11 @@ public class GarmentActionsController(AppDbContext db) : ControllerBase
     public Task<IActionResult> UndoSale(Guid id)
         => Change(id, "SaleUndone");
 
+    [HttpPost("undo-recycling")]
+    [Authorize(Roles = "StoreStaff")]
+    public Task<IActionResult> UndoRecycling(Guid id)
+        => Change(id, "RecyclingUndone");
+
     [HttpPost("invalidate")]
     [Authorize(Roles = "StoreStaff")]
     public Task<IActionResult> Invalidate(Guid id, GarmentReasonRequest request)
@@ -75,7 +80,7 @@ public class GarmentActionsController(AppDbContext db) : ControllerBase
             var oldValue = Snapshot(garment);
             var now = DateTime.UtcNow;
 
-            if (action != "SaleUndone" &&
+            if (action != "SaleUndone" && action != "RecyclingUndone" &&
                 garment.Status != GarmentStatus.Available)
                 return Conflict(new
                 {
@@ -129,6 +134,19 @@ public class GarmentActionsController(AppDbContext db) : ControllerBase
 
                     garment.Status = GarmentStatus.Recycled;
                     garment.RecycledAt = now;
+                    break;
+
+                case "RecyclingUndone":
+                    if (garment.Status != GarmentStatus.Recycled ||
+                        garment.RecycledAt == null ||
+                        LocalDate(garment.RecycledAt.Value) != LocalDate(now))
+                        return Conflict(new
+                        {
+                            message = "Återvinningen kan bara ångras samma kalenderdag."
+                        });
+
+                    garment.Status = GarmentStatus.Available;
+                    garment.RecycledAt = null;
                     break;
 
                 case "Invalidated":
@@ -302,4 +320,3 @@ public record GarmentCorrectionRequest(
     Guid CategoryId,
     string? Size,
     string? Condition);
-
