@@ -889,4 +889,232 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         }
     }
 
+
+    private static async Task<Guid> CreateTestCategory(
+        HttpClient coordinator, decimal basePrice)
+    {
+        var response = await coordinator.PostAsJsonAsync(
+            "/api/categories",
+            new
+            {
+                name = "ZZ Test " + Guid.NewGuid().ToString("N"),
+                basePrice
+            });
+
+        response.EnsureSuccessStatusCode();
+
+        var category = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        return category.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<HttpResponseMessage> RegisterWithCategory(
+        HttpClient client, Guid categoryId, string condition)
+    {
+        var intakeResponse = await client.PostAsJsonAsync(
+            "/api/intakes", new object());
+
+        intakeResponse.EnsureSuccessStatusCode();
+
+        var intake = await intakeResponse.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        var intakeId = intake.GetProperty("id").GetGuid();
+
+        return await client.PostAsJsonAsync(
+            $"/api/intakes/{intakeId}/garments",
+            new
+            {
+                brand = "Kappahl",
+                categoryId,
+                size = "M",
+                condition
+            });
+    }
+
+    private static async Task<Guid> RegisterCategoryGarment(
+        HttpClient client, Guid categoryId, string condition)
+    {
+        var response = await RegisterWithCategory(
+            client, categoryId, condition);
+
+        response.EnsureSuccessStatusCode();
+
+        var garment = await response.Content
+            .ReadFromJsonAsync<JsonElement>();
+
+        return garment.GetProperty("id").GetGuid();
+    }
+
+    [Fact]
+    public async Task CentralPriceRulesPreserveHistoricalPrices()
+    {
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var syd = await LoginAs("staff.syd@kappahl.example");
+
+        var categoryId = await CreateTestCategory(coordinator, 100m);
+
+        var oldId = await RegisterCategoryGarment(
+            nord, categoryId, "A");
+
+        var invalidPrice = await coordinator.PostAsJsonAsync(
+            $"/api/categories/{categoryId}/price",
+            new { basePrice = -50 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalidPrice.StatusCode);
+
+        var update = await coordinator.PostAsJsonAsync(
+            $"/api/categories/{categoryId}/price",
+            new { basePrice = 200 });
+
+        Assert.Equal(HttpStatusCode.OK, update.StatusCode);
+
+        var oldGarment = await nord.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{oldId}");
+
+        Assert.Equal(100m,
+            oldGarment.GetProperty("currentPrice").GetDecimal());
+
+        var corrected = await nord.PostAsJsonAsync(
+            $"/api/garments/{oldId}/correct",
+            new { categoryId, size = "M", condition = "B" });
+
+        Assert.Equal(HttpStatusCode.OK, corrected.StatusCode);
+
+        var oldCorrected = await nord.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{oldId}");
+
+        Assert.Equal(70m,
+            oldCorrected.GetProperty("currentPrice").GetDecimal());
+
+        var nordId = await RegisterCategoryGarment(
+            nord, categoryId, "B");
+
+        var sydId = await RegisterCategoryGarment(
+            syd, categoryId, "B");
+
+        var newNord = await nord.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{nordId}");
+
+        var newSyd = await syd.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{sydId}");
+
+        Assert.Equal(140m,
+            newNord.GetProperty("currentPrice").GetDecimal());
+
+        Assert.Equal(140m,
+            newSyd.GetProperty("currentPrice").GetDecimal());
+
+        var history = await coordinator.GetFromJsonAsync<JsonElement>(
+            $"/api/categories/{categoryId}/history");
+
+        Assert.Equal(2, history.GetProperty("rules").GetArrayLength());
+
+        Assert.Contains(
+            history.GetProperty("changes").EnumerateArray(),
+            item => item.GetProperty("action").GetString() ==
+                "BasePriceChanged" &&
+                item.GetProperty("email").GetString() ==
+                "coordinator@kappahl.example");
+    }
+
+    [Fact]
+    public async Task CategoryDeactivationPreservesExistingGarments()
+    {
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+
+        var invalid = await coordinator.PostAsJsonAsync(
+            "/api/categories",
+            new { name = "", basePrice = 0 });
+
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+
+        var categoryId = await CreateTestCategory(coordinator, 90m);
+
+        var garmentId = await RegisterCategoryGarment(
+            nord, categoryId, "A");
+
+        var before = await GetNordStatistics(coordinator);
+
+        var deactivate = await coordinator.PostAsJsonAsync(
+            $"/api/categories/{categoryId}/deactivate", new object());
+
+        Assert.Equal(HttpStatusCode.OK, deactivate.StatusCode);
+
+        var catalogue = await coordinator.GetFromJsonAsync<JsonElement>(
+            "/api/categories");
+
+        var category = catalogue.EnumerateArray().Single(item =>
+            item.GetProperty("id").GetGuid() == categoryId);
+
+        Assert.False(category.GetProperty("isActive").GetBoolean());
+
+        var rejected = await RegisterWithCategory(
+            nord, categoryId, "A");
+
+        Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+
+        var garment = await nord.GetFromJsonAsync<JsonElement>(
+            $"/api/garments/{garmentId}");
+
+        Assert.Equal(categoryId,
+            garment.GetProperty("categoryId").GetGuid());
+
+        Assert.Equal(90m,
+            garment.GetProperty("currentPrice").GetDecimal());
+
+        var after = await GetNordStatistics(coordinator);
+
+        Assert.Equal(
+            before.GetProperty("registeredCount").GetInt32(),
+            after.GetProperty("registeredCount").GetInt32());
+
+        var history = await coordinator.GetFromJsonAsync<JsonElement>(
+            $"/api/categories/{categoryId}/history");
+
+        Assert.Contains(
+            history.GetProperty("changes").EnumerateArray(),
+            item => item.GetProperty("action").GetString() ==
+                "CategoryDeactivated");
+    }
+
+    [Fact]
+    public async Task MB4_CategoryManagementRequiresCoordinator()
+    {
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        var categoryId = await CreateTestCategory(coordinator, 100m);
+
+        foreach (var client in new[] { nord, admin })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden,
+                (await client.GetAsync("/api/categories")).StatusCode);
+
+            var create = await client.PostAsJsonAsync(
+                "/api/categories",
+                new { name = "Forbidden", basePrice = 100 });
+
+            Assert.Equal(HttpStatusCode.Forbidden, create.StatusCode);
+
+            var update = await client.PostAsJsonAsync(
+                $"/api/categories/{categoryId}/price",
+                new { basePrice = 200 });
+
+            Assert.Equal(HttpStatusCode.Forbidden, update.StatusCode);
+
+            var deactivate = await client.PostAsJsonAsync(
+                $"/api/categories/{categoryId}/deactivate", new object());
+
+            Assert.Equal(HttpStatusCode.Forbidden, deactivate.StatusCode);
+        }
+    }
+
 }
