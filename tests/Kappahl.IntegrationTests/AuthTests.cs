@@ -671,4 +671,222 @@ public class AuthTests(AuthFixture fixture) : IClassFixture<AuthFixture>
         Assert.Equal(HttpStatusCode.Conflict, undo.StatusCode);
     }
 
+
+    private static async Task<JsonElement> GetNordStatistics(
+        HttpClient client)
+    {
+        var statistics = await client.GetFromJsonAsync<JsonElement>(
+            "/api/statistics");
+
+        return statistics.EnumerateArray().Single(item =>
+            item.GetProperty("storeName").GetString() == "Demo Nord");
+    }
+
+    [Fact]
+    public async Task StatisticsCountsValidGarmentsAndMatureCohort()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+
+        var before = await GetNordStatistics(coordinator);
+
+        var early = await CreateActionGarment(nord);
+        var late = await CreateActionGarment(nord);
+        var recycled = await CreateActionGarment(nord);
+        var invalid = await CreateActionGarment(nord);
+        var recent = await CreateActionGarment(nord);
+
+        await SetGarmentAge(early, 40);
+        await SetGarmentAge(late, 45);
+        await SetGarmentAge(recycled, 65);
+        await SetGarmentAge(invalid, 70);
+        await SetGarmentAge(recent, 1);
+
+        foreach (var id in new[] { early, late, recent })
+        {
+            var sale = await nord.PostAsJsonAsync(
+                $"/api/garments/{id}/sell", new object());
+
+            Assert.Equal(HttpStatusCode.OK, sale.StatusCode);
+        }
+
+        using (var scope = fixture.Factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider
+                .GetRequiredService<AppDbContext>();
+
+            var garment = await db.Garments.SingleAsync(g => g.Id == early);
+
+            garment.SoldAt = garment.RegisteredAt.AddDays(10);
+
+            await db.SaveChangesAsync();
+        }
+
+        var recycling = await nord.PostAsJsonAsync(
+            $"/api/garments/{recycled}/recycle", new object());
+
+        Assert.Equal(HttpStatusCode.OK, recycling.StatusCode);
+
+        var invalidation = await nord.PostAsJsonAsync(
+            $"/api/garments/{invalid}/invalidate",
+            new { reason = "Duplicate registration" });
+
+        Assert.Equal(HttpStatusCode.OK, invalidation.StatusCode);
+
+        var after = await GetNordStatistics(coordinator);
+
+        int Count(JsonElement data, string key) =>
+            data.GetProperty(key).GetInt32();
+
+        Assert.Equal(
+            Count(before, "registeredCount") + 4,
+            Count(after, "registeredCount"));
+
+        Assert.Equal(
+            Count(before, "soldCount") + 3,
+            Count(after, "soldCount"));
+
+        Assert.Equal(
+            Count(before, "recycledCount") + 1,
+            Count(after, "recycledCount"));
+
+        Assert.Equal(
+            Count(before, "unsoldCount") + 1,
+            Count(after, "unsoldCount"));
+
+        Assert.Equal(
+            Count(before, "eligibleFor30DayTarget") + 3,
+            Count(after, "eligibleFor30DayTarget"));
+
+        Assert.Equal(
+            Count(before, "soldWithin30Days") + 1,
+            Count(after, "soldWithin30Days"));
+
+        var expectedSoldPercentage = Math.Round(
+            Count(after, "soldCount") * 100m /
+            Count(after, "registeredCount"), 1,
+            MidpointRounding.AwayFromZero);
+
+        Assert.Equal(expectedSoldPercentage,
+            after.GetProperty("soldPercentage").GetDecimal());
+
+        var expectedTargetPercentage = Math.Round(
+            Count(after, "soldWithin30Days") * 100m /
+            Count(after, "eligibleFor30DayTarget"), 1,
+            MidpointRounding.AwayFromZero);
+
+        Assert.Equal(expectedTargetPercentage,
+            after.GetProperty("targetPercentage").GetDecimal());
+
+        Assert.Equal(
+            Count(after, "soldWithin30Days") * 2L >=
+            Count(after, "eligibleFor30DayTarget"),
+            after.GetProperty("targetReached").GetBoolean());
+
+        var previousCount = Count(before, "registeredCount");
+
+        var previousAverage = previousCount == 0
+            ? 0
+            : before.GetProperty("averageDaysOnHanger").GetDouble();
+
+        var expectedAverage =
+            (previousAverage * previousCount + 10 + 45 + 65 + 1) /
+            (previousCount + 4);
+
+        Assert.InRange(
+            after.GetProperty("averageDaysOnHanger").GetDouble(),
+            expectedAverage - 0.15,
+            expectedAverage + 0.15);
+    }
+
+    [Fact]
+    public async Task StatisticsUpdatesAfterSaleAndUndo()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+
+        var id = await CreateActionGarment(nord);
+
+        var before = await GetNordStatistics(coordinator);
+        var originalSold = before.GetProperty("soldCount").GetInt32();
+
+        var sale = await nord.PostAsJsonAsync(
+            $"/api/garments/{id}/sell", new object());
+
+        Assert.Equal(HttpStatusCode.OK, sale.StatusCode);
+
+        var afterSale = await GetNordStatistics(coordinator);
+
+        Assert.Equal(originalSold + 1,
+            afterSale.GetProperty("soldCount").GetInt32());
+
+        var undo = await nord.PostAsJsonAsync(
+            $"/api/garments/{id}/undo-sale", new object());
+
+        Assert.Equal(HttpStatusCode.OK, undo.StatusCode);
+
+        var afterUndo = await GetNordStatistics(coordinator);
+
+        Assert.Equal(originalSold,
+            afterUndo.GetProperty("soldCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task StatisticsHandlesEmptyStoresAndRejectsOtherRoles()
+    {
+        using var nord = await LoginAs("staff.nord@kappahl.example");
+        using var coordinator = await LoginAs(
+            "coordinator@kappahl.example");
+        using var admin = await LoginAs("admin@kappahl.example");
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await nord.GetAsync("/api/statistics")).StatusCode);
+
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await admin.GetAsync("/api/statistics")).StatusCode);
+
+        using var scope = fixture.Factory.Services.CreateScope();
+
+        var db = scope.ServiceProvider
+            .GetRequiredService<AppDbContext>();
+
+        var store = new Kappahl.Domain.Entities.Store
+        {
+            StoreNumber = "STAT-" + Guid.NewGuid().ToString("N")[..8],
+            Name = "Empty Statistics Test Store",
+            IsActive = true
+        };
+
+        db.Stores.Add(store);
+        await db.SaveChangesAsync();
+
+        try
+        {
+            var response = await coordinator.GetFromJsonAsync<JsonElement>(
+                "/api/statistics");
+
+            var empty = response.EnumerateArray().Single(item =>
+                item.GetProperty("storeId").GetGuid() == store.Id);
+
+            Assert.Equal(0,
+                empty.GetProperty("registeredCount").GetInt32());
+
+            Assert.Equal(JsonValueKind.Null,
+                empty.GetProperty("soldPercentage").ValueKind);
+
+            Assert.Equal(JsonValueKind.Null,
+                empty.GetProperty("averageDaysOnHanger").ValueKind);
+
+            Assert.Equal(JsonValueKind.Null,
+                empty.GetProperty("targetPercentage").ValueKind);
+        }
+        finally
+        {
+            db.Stores.Remove(store);
+            await db.SaveChangesAsync();
+        }
+    }
+
 }
