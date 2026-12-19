@@ -86,3 +86,17 @@ Jag lade in koden via terminalen och genomförde manuella
 inloggningstester för samtliga roller samt kontrollerade
 MB-4 och MB-5. Jag körde även de automatiserade testerna,
 som lokalt gav 8 godkända och 0 misslyckade tester.
+
+## Del B – Implementation, testning och driftsättning
+
+ChatGPT har använts som stöd för kodgenerering, tekniska förklaringar, felsökning, testfall och stegvisa terminalkommandon.
+
+AI har hjälpt till att ta fram kod för domänmodellen, databaslagret, API-controllers, React-gränssnittet, prisreglerna, statistiken, behörigheterna och integrationstesterna.
+
+Jag har genomfört ändringarna i VS Code och PowerShell, kört tester, granskat resultat, provat användarflöden och arbetat med Git-branchar, commits och pull requests.
+
+ChatGPT har även hjälpt mig att konfigurera Docker, GitHub Actions, Render och Neon. Vid den första publiceringen uppstod ett fel i databasanslutningens format. Med stöd av AI analyserade jag loggarna, korrigerade anslutningen och genomförde en lyckad publicering.
+
+Jag verifierade den publicerade inloggningen och körde åtta API-kontroller för att kontrollera tillgänglighet och rollbaserade behörigheter. Samtliga gav förväntat resultat.
+
+AI har också använts för att formulera dokumentation och tolka testresultaten. Jag ansvarar för att dokumentationen överensstämmer med vad som faktiskt genomförts och för att kunna förklara lösningen vid examinationen.
