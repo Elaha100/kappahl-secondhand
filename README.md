@@ -36,6 +36,8 @@ Projektet planeras och följs upp i GitHub Project.
 - 15 user stories
 - 5 missbruksberättelser
 - 4 projektvyer
+- 29 av 29 projektobjekt i Done
+- Samtliga issues och epics stängda
 - Automatiserade statusändringar
 
 [Öppna GitHub Project](https://github.com/users/Elaha100/projects/1)
@@ -218,7 +220,7 @@ Render används för hosting och Neon för PostgreSQL. Konfiguration och löseno
 
 Den första publiceringen misslyckades på grund av fel format på databasanslutningen. Efter korrigering av anslutningssträngen lyckades publiceringen på 41,8 sekunder.
 
-Automatisk publicering efter godkända CI-kontroller har konfigurerats. Verifiering av en efterföljande automatisk publicering återstår.
+Automatisk publicering efter godkända CI-kontroller har konfigurerats. Automatisk publicering verifierades den 19 december 2026 efter merge av pull request #44. Commit 08502a6 publicerades automatiskt med godkänt resultat.
 
 ### Reflektion
 
@@ -232,7 +234,7 @@ Fortsatt utveckling kan omfatta fullständig användbarhetsmätning, förbättra
 
 ### Demonstrationsvideo
 
-Länk kompletteras när demonstrationsvideon är inspelad.
+[Se demonstrationsvideon på Loom](https://www.loom.com/share/6d2ce86480104edb9efd547babee39fb)
 
 ## Avgränsning
 
